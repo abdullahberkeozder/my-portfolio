@@ -103,10 +103,11 @@ public class TransactionController {
             @RequestParam(defaultValue = "date") String sortBy,
             @RequestParam(defaultValue = "desc") String sortDir,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String cursor
     ) {
         return transactionService.listForAccount(principal, accountId, search, type, category, status,
-                minAmount, maxAmount, from, to, sortBy, sortDir, page, size);
+                minAmount, maxAmount, from, to, sortBy, sortDir, page, size, cursor);
     }
 
     @GetMapping(value = "/accounts/{accountId}/transactions/export.csv", produces = "text/csv")

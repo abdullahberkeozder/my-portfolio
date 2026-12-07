@@ -61,6 +61,8 @@ public class TransactionService {
             long totalCount,
             int page,
             int size,
+            boolean hasNext,
+            String nextCursor,
             BigDecimal periodSpending
     ) {}
 
@@ -259,9 +261,11 @@ public class TransactionService {
             String sortBy,
             String sortDir,
             int page,
-            int size
+            int size,
+            String cursor
     ) {
         accountService.getAuthorized(principal, accountId);
+        TransactionQueryValidator.validate(types, statuses, minAmount, maxAmount, from, to, sortBy, sortDir, cursor);
 
         int safePage = Math.max(0, page);
         int safeSize = Math.min(100, Math.max(1, size));
@@ -314,7 +318,8 @@ public class TransactionService {
             params.add(Timestamp.from(to));
         }
 
-        Long total = jdbc.queryForObject("SELECT COUNT(*) FROM transactions" + where, Long.class, params.toArray());
+        boolean cursorMode = cursor != null && !cursor.isBlank();
+        Long total = cursorMode ? -1L : jdbc.queryForObject("SELECT COUNT(*) FROM transactions" + where, Long.class, params.toArray());
         long totalCount = total != null ? total : 0L;
 
         List<Object> spendParams = new ArrayList<>();
@@ -326,28 +331,42 @@ public class TransactionService {
                 spendParams.toArray()
         );
 
+        StringBuilder pageWhere = new StringBuilder(where);
+        List<Object> pageParams = new ArrayList<>(params);
+        if (cursorMode) {
+            TransactionCursor decoded = TransactionCursor.decode(cursor);
+            pageWhere.append(" AND (created_at, id) < (?, ?)");
+            pageParams.add(Timestamp.from(decoded.createdAt()));
+            pageParams.add(decoded.id());
+        }
+
         String orderCol = "amount".equalsIgnoreCase(sortBy) ? "amount_minor" : "created_at";
         String dir = "asc".equalsIgnoreCase(sortDir) ? "ASC" : "DESC";
 
-        List<Object> pageParams = new ArrayList<>(params);
-        pageParams.add(safeSize);
-        pageParams.add(safePage * safeSize);
+        // Fetch size + 1 rows to compute hasNext without relying on COUNT(*)
+        pageParams.add(safeSize + 1);
+        String sql = "SELECT id, reference_code, type, status, currency, amount_minor, source_account_id, target_account_id, category, counterparty_name, description, failure_reason, created_at, completed_at " +
+                "FROM transactions" + pageWhere +
+                " ORDER BY " + orderCol + " " + dir + ", id DESC LIMIT ?" + (cursorMode ? "" : " OFFSET ?");
+        if (!cursorMode) {
+            pageParams.add(safePage * safeSize);
+        }
 
-        List<TransactionDto> items = jdbc.query(
-                "SELECT id, reference_code, type, status, currency, amount_minor, source_account_id, target_account_id, category, counterparty_name, description, failure_reason, created_at, completed_at " +
-                        "FROM transactions" + where +
-                        " ORDER BY " + orderCol + " " + dir + ", id DESC LIMIT ? OFFSET ?",
-                (rs, rowNum) -> mapTx(rs, accountId),
-                pageParams.toArray()
-        );
+        List<TransactionDto> fetched = jdbc.query(sql, (rs, rowNum) -> mapTx(rs, accountId), pageParams.toArray());
+        boolean hasNext = fetched.size() > safeSize;
+        List<TransactionDto> items = hasNext ? fetched.subList(0, safeSize) : fetched;
+        String nextCursor = (hasNext && "date".equalsIgnoreCase(sortBy) && "desc".equalsIgnoreCase(sortDir) && !items.isEmpty())
+                ? new TransactionCursor(items.getLast().createdAt(), items.getLast().id()).encode()
+                : null;
 
-        return new TransactionPage(items, totalCount, safePage, safeSize, MoneyUtils.toMajor(spendMinor != null ? spendMinor : 0L));
+        return new TransactionPage(items, totalCount, safePage, safeSize, hasNext, nextCursor,
+                MoneyUtils.toMajor(spendMinor != null ? spendMinor : 0L));
     }
 
     public String exportCsv(CustomerPrincipal principal, UUID accountId, String search, List<String> types,
                             List<String> categories, List<String> statuses, BigDecimal minAmount, BigDecimal maxAmount,
                             Instant from, Instant to) {
-        TransactionPage page = listForAccount(principal, accountId, search, types, categories, statuses, minAmount, maxAmount, from, to, "date", "desc", 0, 100);
+        TransactionPage page = listForAccount(principal, accountId, search, types, categories, statuses, minAmount, maxAmount, from, to, "date", "desc", 0, 100, null);
         StringBuilder sb = new StringBuilder();
         sb.append("Reference,Date,Counterparty,Category,Type,Direction,Status,Currency,Amount,Description,FailureReason\n");
         for (TransactionDto tx : page.items()) {

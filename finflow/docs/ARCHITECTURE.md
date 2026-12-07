@@ -79,3 +79,21 @@ Network timeouts between client and server can leave a client unsure whether a t
   - `CHECK (balance_minor >= 0)` and `CHECK (amount_minor > 0)` enforce non-negative invariants at the database layer.
   - `chk_tx_accounts` enforces valid source/target account combinations per transaction type (`DEPOSIT`, `WITHDRAWAL`, `TRANSFER`).
   - Composite descending indexes (`idx_tx_source_created`, `idx_tx_target_created`) accelerate paginated account history and date-range reporting queries.
+
+---
+
+## 7. High-Volume Pagination & Keyset Cursor Design
+
+For transaction history (`GET /api/v1/accounts/{accountId}/transactions`), FinFlow supports two complementary pagination strategies:
+
+1. **Keyset Cursor Pagination (`?cursor=<base64url>`):**
+   - Uses a Base64URL-encoded `(created_at, id)` composite cursor (`TransactionCursor`) evaluated against the composite descending index `(source_account_id, created_at DESC, id DESC)`.
+   - Fetches `LIMIT size + 1` rows to compute `hasNext` and `nextCursor` in **O(1)** index seek time, intentionally skipping `COUNT(*)` (`totalCount = -1`) to avoid full index scans on multi-million-row ledgers.
+2. **Offset Pagination (`?page=0&size=10`):**
+   - Supported for interactive dashboard tables and arbitrary sort orders (`sortBy=amount`), while still using `LIMIT size + 1` for accurate `hasNext` detection.
+
+---
+
+## 8. RFC 7807 Problem Details & Structured Validation Errors
+
+`spring.mvc.problemdetails.enabled: true` is paired with a custom `@RestControllerAdvice` (`GlobalExceptionHandler`) so every error follows **RFC 7807** (`application/problem+json`) with machine-readable `code`, `timestamp`, and—for `@Valid` bean-validation failures—a structured `fieldErrors` list (`field`, `message`, `rejectedValue`) rather than only a generic `"Invalid request content."` message.
