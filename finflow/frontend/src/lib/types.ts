@@ -53,6 +53,7 @@ export interface Transaction {
   category: string;
   counterpartyName: string;
   description: string | null;
+  failureReason: string | null;
   createdAt: string;
   completedAt: string | null;
 }
@@ -91,6 +92,10 @@ export interface AccountReport {
   totalInflow: number;
   totalOutflow: number;
   netFlow: number;
+  succeededCount: number;
+  failedCount: number;
+  pendingCount: number;
+  successRate: number;
   weeklySpendingTotal: number;
   weeklySpending: DailySpendPoint[];
   categoryBreakdown: CategoryBreakdown[];
@@ -201,5 +206,3 @@ export interface BankCard {
   status: 'ACTIVE' | 'FROZEN' | 'REPLACED';
   createdAt: string;
 }
-
-

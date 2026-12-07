@@ -24,6 +24,7 @@ public class ReportService {
     public record DailySpendPoint(String label, LocalDate date, BigDecimal amount, boolean peak) {}
     public record CategoryBreakdown(String category, BigDecimal amount, long count) {}
     public record PeriodBucket(String period, BigDecimal inflow, BigDecimal outflow, BigDecimal net) {}
+    public record CurrencyVolume(String currency, BigDecimal totalVolume, long transactionCount) {}
 
     public record AccountReportDto(
             UUID accountId,
@@ -31,10 +32,25 @@ public class ReportService {
             BigDecimal totalInflow,
             BigDecimal totalOutflow,
             BigDecimal netFlow,
+            long succeededCount,
+            long failedCount,
+            long pendingCount,
+            double successRate,
             BigDecimal weeklySpendingTotal,
             List<DailySpendPoint> weeklySpending,
             List<CategoryBreakdown> categoryBreakdown,
             List<PeriodBucket> buckets
+    ) {}
+
+    public record SystemReportDto(
+            long totalCustomers,
+            long totalAccounts,
+            long totalTransactions,
+            long succeededCount,
+            long failedCount,
+            long pendingCount,
+            double successRate,
+            List<CurrencyVolume> volumes
     ) {}
 
     public AccountReportDto getAccountReport(CustomerPrincipal principal, UUID accountId, String groupBy, int days) {
@@ -46,16 +62,24 @@ public class ReportService {
                 """
                 SELECT
                     COALESCE(SUM(CASE WHEN target_account_id = ? AND status = 'SUCCEEDED' THEN amount_minor ELSE 0 END), 0) AS inflow,
-                    COALESCE(SUM(CASE WHEN source_account_id = ? AND status = 'SUCCEEDED' THEN amount_minor ELSE 0 END), 0) AS outflow
+                    COALESCE(SUM(CASE WHEN source_account_id = ? AND status = 'SUCCEEDED' THEN amount_minor ELSE 0 END), 0) AS outflow,
+                    COUNT(*) AS total_cnt,
+                    COALESCE(SUM(CASE WHEN status = 'SUCCEEDED' THEN 1 ELSE 0 END), 0) AS ok_cnt,
+                    COALESCE(SUM(CASE WHEN status = 'FAILED' THEN 1 ELSE 0 END), 0) AS fail_cnt,
+                    COALESCE(SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END), 0) AS pend_cnt
                 FROM transactions
-                WHERE (source_account_id = ? OR target_account_id = ?) AND created_at >= ?
+                WHERE (source_account_id = ? OR (target_account_id = ? AND (status = 'SUCCEEDED' OR type = 'DEPOSIT'))) AND created_at >= ?
                 """,
                 accountId, accountId, accountId, accountId, Timestamp.from(from)
         );
         long inflowMinor = ((Number) totals.get("inflow")).longValue();
         long outflowMinor = ((Number) totals.get("outflow")).longValue();
+        long totalCnt = ((Number) totals.get("total_cnt")).longValue();
+        long okCnt = ((Number) totals.get("ok_cnt")).longValue();
+        long failCnt = ((Number) totals.get("fail_cnt")).longValue();
+        long pendCnt = ((Number) totals.get("pend_cnt")).longValue();
+        double successRate = totalCnt > 0 ? Math.round((okCnt * 1000.0) / totalCnt) / 10.0 : 100.0;
 
-        // 7-day daily spending for Dashboard Weekly Spending chart
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         LocalDate weekStart = today.minusDays(6);
         List<Map<String, Object>> dailyRows = jdbc.queryForList(
@@ -139,10 +163,66 @@ public class ReportService {
                 MoneyUtils.toMajor(inflowMinor),
                 MoneyUtils.toMajor(outflowMinor),
                 MoneyUtils.toMajor(inflowMinor - outflowMinor),
+                okCnt,
+                failCnt,
+                pendCnt,
+                successRate,
                 MoneyUtils.toMajor(weeklyTotalMinor),
                 weeklyPoints,
                 categories,
                 buckets
+        );
+    }
+
+    public SystemReportDto getSystemReport(int days) {
+        int safeDays = Math.min(365, Math.max(1, days));
+        Instant from = Instant.now().minus(Duration.ofDays(safeDays));
+
+        Long customers = jdbc.queryForObject("SELECT COUNT(*) FROM customers", Long.class);
+        Long accounts = jdbc.queryForObject("SELECT COUNT(*) FROM accounts", Long.class);
+        Map<String, Object> agg = jdbc.queryForMap(
+                """
+                SELECT
+                    COUNT(*) AS total_cnt,
+                    COALESCE(SUM(CASE WHEN status = 'SUCCEEDED' THEN 1 ELSE 0 END), 0) AS ok_cnt,
+                    COALESCE(SUM(CASE WHEN status = 'FAILED' THEN 1 ELSE 0 END), 0) AS fail_cnt,
+                    COALESCE(SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END), 0) AS pend_cnt
+                FROM transactions
+                WHERE created_at >= ?
+                """,
+                Timestamp.from(from)
+        );
+        long totalCnt = ((Number) agg.get("total_cnt")).longValue();
+        long okCnt = ((Number) agg.get("ok_cnt")).longValue();
+        long failCnt = ((Number) agg.get("fail_cnt")).longValue();
+        long pendCnt = ((Number) agg.get("pend_cnt")).longValue();
+        double rate = totalCnt > 0 ? Math.round((okCnt * 1000.0) / totalCnt) / 10.0 : 100.0;
+
+        List<CurrencyVolume> volumes = jdbc.query(
+                """
+                SELECT currency, COALESCE(SUM(amount_minor), 0) AS vol, COUNT(*) AS cnt
+                FROM transactions
+                WHERE status = 'SUCCEEDED' AND created_at >= ?
+                GROUP BY currency
+                ORDER BY currency ASC
+                """,
+                (rs, rowNum) -> new CurrencyVolume(
+                        rs.getString("currency"),
+                        MoneyUtils.toMajor(rs.getLong("vol")),
+                        rs.getLong("cnt")
+                ),
+                Timestamp.from(from)
+        );
+
+        return new SystemReportDto(
+                customers != null ? customers : 0L,
+                accounts != null ? accounts : 0L,
+                totalCnt,
+                okCnt,
+                failCnt,
+                pendCnt,
+                rate,
+                volumes
         );
     }
 }

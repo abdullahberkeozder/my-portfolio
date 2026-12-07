@@ -27,6 +27,10 @@ public class AccountController {
             @NotBlank @Pattern(regexp = "USD|TRY") String currency
     ) {}
 
+    public record UpdateAccountStatusRequest(
+            @NotBlank @Pattern(regexp = "ACTIVE|FROZEN|CLOSED") String status
+    ) {}
+
     @GetMapping
     public List<AccountService.AccountDto> list(@AuthenticationPrincipal CustomerPrincipal principal) {
         return accountService.listForCustomer(principal.id());
@@ -47,5 +51,14 @@ public class AccountController {
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(accountService.create(principal.id(), request.name(), request.currency()));
+    }
+
+    @PatchMapping("/{accountId}/status")
+    public AccountService.AccountDto updateStatus(
+            @AuthenticationPrincipal CustomerPrincipal principal,
+            @PathVariable UUID accountId,
+            @Valid @RequestBody UpdateAccountStatusRequest request
+    ) {
+        return accountService.updateStatus(principal, accountId, request.status());
     }
 }

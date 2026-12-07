@@ -31,7 +31,7 @@ export default function ReportsPage({ token, account, refreshTick }: Props) {
         <div>
           <h1>Account Reports &amp; Analytics</h1>
           <p className="page-subtitle">
-            Cash flow summary for <strong>{account.name}</strong> ({account.currency})
+            Cash flow &amp; execution reliability for <strong>{account.name}</strong> ({account.currency})
           </p>
         </div>
 
@@ -59,17 +59,17 @@ export default function ReportsPage({ token, account, refreshTick }: Props) {
         </div>
       </div>
 
-      {/* 3 KPI Summary Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 18, marginBottom: 22 }}>
+      {/* Cash Flow KPI Row */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 18, marginBottom: 18 }}>
         <div className="card">
           <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>Total Inflow</div>
-          <div className="tabular amount-in" style={{ fontSize: '1.65rem', marginTop: 6 }}>
+          <div className="tabular amount-in" style={{ fontSize: '1.6rem', marginTop: 6 }}>
             +{formatMoney(report?.totalInflow ?? 0, account.currency)}
           </div>
         </div>
         <div className="card">
           <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>Total Outflow</div>
-          <div className="tabular" style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: 6 }}>
+          <div className="tabular" style={{ fontSize: '1.6rem', fontWeight: 800, marginTop: 6 }}>
             -{formatMoney(report?.totalOutflow ?? 0, account.currency)}
           </div>
         </div>
@@ -77,10 +77,21 @@ export default function ReportsPage({ token, account, refreshTick }: Props) {
           <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>Net Cash Flow</div>
           <div
             className={`tabular ${(report?.netFlow ?? 0) >= 0 ? 'amount-in' : ''}`}
-            style={{ fontSize: '1.65rem', fontWeight: 800, marginTop: 6 }}
+            style={{ fontSize: '1.6rem', fontWeight: 800, marginTop: 6 }}
           >
             {(report?.netFlow ?? 0) >= 0 ? '+' : ''}
             {formatMoney(report?.netFlow ?? 0, account.currency)}
+          </div>
+        </div>
+        <div className="card">
+          <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>Success Rate</div>
+          <div className="tabular" style={{ fontSize: '1.6rem', fontWeight: 800, marginTop: 6, color: 'var(--forest-800)' }}>
+            {report ? `${report.successRate.toFixed(1)}%` : '100.0%'}
+          </div>
+          <div style={{ fontSize: '0.76rem', color: 'var(--muted)', marginTop: 4 }}>
+            <strong style={{ color: 'var(--positive)' }}>{report?.succeededCount ?? 0}</strong> succeeded ·{' '}
+            <strong style={{ color: 'var(--danger)' }}>{report?.failedCount ?? 0}</strong> failed ·{' '}
+            <strong>{report?.pendingCount ?? 0}</strong> pending
           </div>
         </div>
       </div>

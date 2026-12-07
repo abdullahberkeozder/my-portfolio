@@ -120,6 +120,12 @@ export const api = {
       { method: 'POST', body: JSON.stringify({ name, currency }) },
       token
     ),
+  updateAccountStatus: (token: string, accountId: string, status: 'ACTIVE' | 'FROZEN' | 'CLOSED') =>
+    apiFetch<Account>(
+      `/api/v1/accounts/${accountId}/status`,
+      { method: 'PATCH', body: JSON.stringify({ status }) },
+      token
+    ),
 
   listRecipients: (token: string) => apiFetch<Recipient[]>('/api/v1/recipients', {}, token),
   createRecipient: (
@@ -190,8 +196,11 @@ export const api = {
     accountId: string,
     params: {
       search?: string;
+      types?: string[];
       categories?: string[];
       statuses?: string[];
+      minAmount?: number;
+      maxAmount?: number;
       from?: string;
       to?: string;
       sortBy?: 'date' | 'amount';
@@ -202,8 +211,11 @@ export const api = {
   ) => {
     const qs = new URLSearchParams();
     if (params.search) qs.set('search', params.search);
+    params.types?.forEach((t) => qs.append('type', t));
     params.categories?.forEach((c) => qs.append('category', c));
     params.statuses?.forEach((s) => qs.append('status', s));
+    if (params.minAmount !== undefined) qs.set('minAmount', String(params.minAmount));
+    if (params.maxAmount !== undefined) qs.set('maxAmount', String(params.maxAmount));
     if (params.from) qs.set('from', params.from);
     if (params.to) qs.set('to', params.to);
     if (params.sortBy) qs.set('sortBy', params.sortBy);
@@ -220,12 +232,15 @@ export const api = {
   downloadTransactionsCsv: async (
     token: string,
     accountId: string,
-    params: { search?: string; categories?: string[]; statuses?: string[] }
+    params: { search?: string; types?: string[]; categories?: string[]; statuses?: string[]; minAmount?: number; maxAmount?: number }
   ) => {
     const qs = new URLSearchParams();
     if (params.search) qs.set('search', params.search);
+    params.types?.forEach((t) => qs.append('type', t));
     params.categories?.forEach((c) => qs.append('category', c));
     params.statuses?.forEach((s) => qs.append('status', s));
+    if (params.minAmount !== undefined) qs.set('minAmount', String(params.minAmount));
+    if (params.maxAmount !== undefined) qs.set('maxAmount', String(params.maxAmount));
     const res = await fetch(
       `/api/v1/accounts/${accountId}/transactions/export.csv?${qs.toString()}`,
       { headers: { Authorization: token } }

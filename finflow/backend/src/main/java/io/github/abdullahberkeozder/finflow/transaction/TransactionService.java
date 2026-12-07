@@ -21,15 +21,18 @@ import java.util.concurrent.ThreadLocalRandom;
 public class TransactionService {
     private final JdbcTemplate jdbc;
     private final AccountService accountService;
+    private final FailedTransactionRecorder failureRecorder;
     private final long lockTimeoutMs;
 
     public TransactionService(
             JdbcTemplate jdbc,
             AccountService accountService,
+            FailedTransactionRecorder failureRecorder,
             @Value("${finflow.lock-timeout-ms:1000}") long lockTimeoutMs
     ) {
         this.jdbc = jdbc;
         this.accountService = accountService;
+        this.failureRecorder = failureRecorder;
         this.lockTimeoutMs = lockTimeoutMs;
     }
 
@@ -46,6 +49,7 @@ public class TransactionService {
             String category,
             String counterpartyName,
             String description,
+            String failureReason,
             Instant createdAt,
             Instant completedAt
     ) {}
@@ -79,7 +83,11 @@ public class TransactionService {
         applyLockTimeout();
         LockedAccount account = lockSingleAccount(accountId);
         authorizeAccountOwner(principal, account);
-        ensureActive(account);
+        if (!"ACTIVE".equals(account.status())) {
+            failureRecorder.recordFailure("DEPOSIT", account.currency(), minor, null, accountId,
+                    cleanCategory, "Deposit to " + account.name(), cleanDesc, "Account is " + account.status());
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNT_NOT_ACTIVE", "Account is currently " + account.status() + ".");
+        }
 
         jdbc.update("UPDATE accounts SET balance_minor = balance_minor + ? WHERE id = ?", minor, accountId);
 
@@ -118,8 +126,14 @@ public class TransactionService {
         applyLockTimeout();
         LockedAccount account = lockSingleAccount(accountId);
         authorizeAccountOwner(principal, account);
-        ensureActive(account);
+        if (!"ACTIVE".equals(account.status())) {
+            failureRecorder.recordFailure("WITHDRAWAL", account.currency(), minor, accountId, null,
+                    cleanCategory, cleanCounterparty, cleanDesc, "Account is " + account.status());
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNT_NOT_ACTIVE", "Account is currently " + account.status() + ".");
+        }
         if (account.balanceMinor() < minor) {
+            failureRecorder.recordFailure("WITHDRAWAL", account.currency(), minor, accountId, null,
+                    cleanCategory, cleanCounterparty, cleanDesc, "Insufficient balance");
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INSUFFICIENT_FUNDS", "Insufficient balance for this withdrawal.");
         }
 
@@ -182,14 +196,25 @@ public class TransactionService {
         }
 
         authorizeAccountOwner(principal, source);
-        ensureActive(source);
-        ensureActive(target);
-
+        if (!"ACTIVE".equals(source.status())) {
+            failureRecorder.recordFailure("TRANSFER", source.currency(), minor, sourceAccountId, targetAccountId,
+                    cleanCategory, target.name(), cleanDesc, "Source account is " + source.status());
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNT_NOT_ACTIVE", "Source account is currently " + source.status() + ".");
+        }
+        if (!"ACTIVE".equals(target.status())) {
+            failureRecorder.recordFailure("TRANSFER", source.currency(), minor, sourceAccountId, targetAccountId,
+                    cleanCategory, target.name(), cleanDesc, "Target account is " + target.status());
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNT_NOT_ACTIVE", "Target account is currently " + target.status() + ".");
+        }
         if (!source.currency().equals(target.currency())) {
+            failureRecorder.recordFailure("TRANSFER", source.currency(), minor, sourceAccountId, targetAccountId,
+                    cleanCategory, target.name(), cleanDesc, "Currency mismatch (" + source.currency() + " -> " + target.currency() + ")");
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CURRENCY_MISMATCH",
                     "Cross-currency transfers are not supported yet (" + source.currency() + " -> " + target.currency() + ").");
         }
         if (source.balanceMinor() < minor) {
+            failureRecorder.recordFailure("TRANSFER", source.currency(), minor, sourceAccountId, targetAccountId,
+                    cleanCategory, target.name(), cleanDesc, "Insufficient balance");
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INSUFFICIENT_FUNDS", "Insufficient balance for this transfer.");
         }
 
@@ -224,8 +249,11 @@ public class TransactionService {
             CustomerPrincipal principal,
             UUID accountId,
             String search,
+            List<String> types,
             List<String> categories,
             List<String> statuses,
+            BigDecimal minAmount,
+            BigDecimal maxAmount,
             Instant from,
             Instant to,
             String sortBy,
@@ -239,7 +267,7 @@ public class TransactionService {
         int safeSize = Math.min(100, Math.max(1, size));
 
         StringBuilder where = new StringBuilder(
-                " WHERE (source_account_id = ? OR (target_account_id = ? AND status = 'SUCCEEDED'))"
+                " WHERE (source_account_id = ? OR (target_account_id = ? AND (status = 'SUCCEEDED' OR type = 'DEPOSIT')))"
         );
         List<Object> params = new ArrayList<>();
         params.add(accountId);
@@ -253,6 +281,12 @@ public class TransactionService {
             params.add(pattern);
             params.add(pattern);
         }
+        if (types != null && !types.isEmpty()) {
+            List<String> normTypes = types.stream().map(t -> t.trim().toUpperCase()).toList();
+            String placeholders = String.join(",", Collections.nCopies(normTypes.size(), "?"));
+            where.append(" AND type IN (").append(placeholders).append(")");
+            params.addAll(normTypes);
+        }
         if (categories != null && !categories.isEmpty()) {
             String placeholders = String.join(",", Collections.nCopies(categories.size(), "?"));
             where.append(" AND category IN (").append(placeholders).append(")");
@@ -262,6 +296,14 @@ public class TransactionService {
             String placeholders = String.join(",", Collections.nCopies(statuses.size(), "?"));
             where.append(" AND status IN (").append(placeholders).append(")");
             params.addAll(statuses);
+        }
+        if (minAmount != null && minAmount.compareTo(BigDecimal.ZERO) > 0) {
+            where.append(" AND amount_minor >= ?");
+            params.add(MoneyUtils.toMinor(minAmount));
+        }
+        if (maxAmount != null && maxAmount.compareTo(BigDecimal.ZERO) > 0) {
+            where.append(" AND amount_minor <= ?");
+            params.add(MoneyUtils.toMinor(maxAmount));
         }
         if (from != null) {
             where.append(" AND created_at >= ?");
@@ -275,7 +317,6 @@ public class TransactionService {
         Long total = jdbc.queryForObject("SELECT COUNT(*) FROM transactions" + where, Long.class, params.toArray());
         long totalCount = total != null ? total : 0L;
 
-        // Calculate total outflow/spending for the filtered scope
         List<Object> spendParams = new ArrayList<>();
         spendParams.add(accountId);
         spendParams.addAll(params);
@@ -293,7 +334,7 @@ public class TransactionService {
         pageParams.add(safePage * safeSize);
 
         List<TransactionDto> items = jdbc.query(
-                "SELECT id, reference_code, type, status, currency, amount_minor, source_account_id, target_account_id, category, counterparty_name, description, created_at, completed_at " +
+                "SELECT id, reference_code, type, status, currency, amount_minor, source_account_id, target_account_id, category, counterparty_name, description, failure_reason, created_at, completed_at " +
                         "FROM transactions" + where +
                         " ORDER BY " + orderCol + " " + dir + ", id DESC LIMIT ? OFFSET ?",
                 (rs, rowNum) -> mapTx(rs, accountId),
@@ -303,11 +344,12 @@ public class TransactionService {
         return new TransactionPage(items, totalCount, safePage, safeSize, MoneyUtils.toMajor(spendMinor != null ? spendMinor : 0L));
     }
 
-    public String exportCsv(CustomerPrincipal principal, UUID accountId, String search,
-                            List<String> categories, List<String> statuses, Instant from, Instant to) {
-        TransactionPage page = listForAccount(principal, accountId, search, categories, statuses, from, to, "date", "desc", 0, 100);
+    public String exportCsv(CustomerPrincipal principal, UUID accountId, String search, List<String> types,
+                            List<String> categories, List<String> statuses, BigDecimal minAmount, BigDecimal maxAmount,
+                            Instant from, Instant to) {
+        TransactionPage page = listForAccount(principal, accountId, search, types, categories, statuses, minAmount, maxAmount, from, to, "date", "desc", 0, 100);
         StringBuilder sb = new StringBuilder();
-        sb.append("Reference,Date,Counterparty,Category,Type,Direction,Status,Currency,Amount,Description\n");
+        sb.append("Reference,Date,Counterparty,Category,Type,Direction,Status,Currency,Amount,Description,FailureReason\n");
         for (TransactionDto tx : page.items()) {
             String signedAmount = "OUT".equals(tx.direction()) ? "-" + tx.amount() : "+" + tx.amount();
             sb.append(csv(tx.referenceCode())).append(',')
@@ -319,14 +361,15 @@ public class TransactionService {
                     .append(csv(tx.status())).append(',')
                     .append(csv(tx.currency())).append(',')
                     .append(csv(signedAmount)).append(',')
-                    .append(csv(tx.description() != null ? tx.description() : "")).append('\n');
+                    .append(csv(tx.description() != null ? tx.description() : "")).append(',')
+                    .append(csv(tx.failureReason() != null ? tx.failureReason() : "")).append('\n');
         }
         return sb.toString();
     }
 
     public TransactionDto getAuthorizedTransaction(CustomerPrincipal principal, UUID transactionId) {
         List<TransactionDto> rows = jdbc.query(
-                "SELECT id, reference_code, type, status, currency, amount_minor, source_account_id, target_account_id, category, counterparty_name, description, created_at, completed_at FROM transactions WHERE id = ?",
+                "SELECT id, reference_code, type, status, currency, amount_minor, source_account_id, target_account_id, category, counterparty_name, description, failure_reason, created_at, completed_at FROM transactions WHERE id = ?",
                 (rs, rowNum) -> mapTx(rs, null),
                 transactionId
         );
@@ -432,7 +475,7 @@ public class TransactionService {
 
     private TransactionDto getTransactionById(UUID txId, UUID viewerAccountId) {
         return jdbc.queryForObject(
-                "SELECT id, reference_code, type, status, currency, amount_minor, source_account_id, target_account_id, category, counterparty_name, description, created_at, completed_at FROM transactions WHERE id = ?",
+                "SELECT id, reference_code, type, status, currency, amount_minor, source_account_id, target_account_id, category, counterparty_name, description, failure_reason, created_at, completed_at FROM transactions WHERE id = ?",
                 (rs, rowNum) -> mapTx(rs, viewerAccountId),
                 txId
         );
@@ -464,6 +507,7 @@ public class TransactionService {
                 rs.getString("category"),
                 rs.getString("counterparty_name"),
                 rs.getString("description"),
+                rs.getString("failure_reason"),
                 rs.getTimestamp("created_at").toInstant(),
                 completedTs != null ? completedTs.toInstant() : null
         );
@@ -472,12 +516,6 @@ public class TransactionService {
     private static void authorizeAccountOwner(CustomerPrincipal principal, LockedAccount account) {
         if (!principal.isAdmin() && !account.customerId().equals(principal.id())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "You do not own this account.");
-        }
-    }
-
-    private static void ensureActive(LockedAccount account) {
-        if (!"ACTIVE".equals(account.status())) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNT_NOT_ACTIVE", "Account is currently " + account.status() + ".");
         }
     }
 
@@ -495,8 +533,9 @@ public class TransactionService {
         return (raw == null || raw.isBlank()) ? fallback : raw.trim();
     }
 
-    private static String nextReferenceCode() {
-        return "TRX-" + ThreadLocalRandom.current().nextInt(100000, 999999);
+    private String nextReferenceCode() {
+        Long seq = jdbc.queryForObject("SELECT nextval('tx_reference_seq')", Long.class);
+        return "TRX-" + (seq != null ? seq : ThreadLocalRandom.current().nextInt(100000, 999999));
     }
 
     private static String csv(String value) {

@@ -24,4 +24,11 @@ public class ReportController {
     ) {
         return reportService.getAccountReport(principal, accountId, groupBy, days);
     }
+
+    @GetMapping("/reports/system")
+    public ReportService.SystemReportDto systemReport(
+            @RequestParam(defaultValue = "30") int days
+    ) {
+        return reportService.getSystemReport(days);
+    }
 }

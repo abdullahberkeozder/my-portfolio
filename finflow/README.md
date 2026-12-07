@@ -90,6 +90,9 @@ flowchart LR
 | `V1__core_ledger.sql` | `customers`, `accounts`, `transactions`, `idempotency_keys`, `saved_recipients` (check constraints, composite indexes, unique reference codes) |
 | `V2__phase2_savings_recurring_profile.sql` | `savings_goals`, `goal_activities`, `recurring_payments`, plus profile address, 2FA, biometric, and notification columns on `customers` |
 | `V3__phase3_cards.sql` | `cards` (physical/virtual card metadata, BCrypt `pin_hash`, security toggles, and daily ATM/purchase limits) |
+| `V4__ledger_immutability_and_sequence.sql` | PostgreSQL `tx_reference_seq` sequence and `BEFORE DELETE` / `BEFORE UPDATE` triggers enforcing immutable finalized ledger rows |
+
+For a deep dive into locking, idempotency, and database invariants, see [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
 
 ---
 
@@ -110,11 +113,12 @@ flowchart LR
 | Domain | Method & Endpoint | Description |
 | --- | --- | --- |
 | **Auth** | `POST /auth/register`, `POST /auth/login`, `POST /auth/demo-login`, `POST /auth/reset-password`, `GET /auth/me` | Registration, authentication, demo login, password reset |
-| **Accounts** | `GET /accounts`, `GET /accounts/{id}`, `POST /accounts` | Multi-currency `USD` & `TRY` wallet management |
+| **Customers** | `GET/POST /customers`, `GET/PATCH /customers/{id}` | Admin customer directory, creation, and profile updates |
+| **Accounts** | `GET /accounts`, `GET /accounts/{id}`, `POST /accounts`, `PATCH /accounts/{id}/status` | Multi-currency `USD` & `TRY` wallets and `ACTIVE`/`FROZEN`/`CLOSED` lifecycle |
 | **Recipients** | `GET /recipients`, `POST /recipients`, `DELETE /recipients/{id}` | Saved transfer contacts |
-| **Ledger** | `POST /accounts/{id}/deposits`, `POST /accounts/{id}/withdrawals`, `POST /transfers` | Idempotent, row-locked money movements (`Idempotency-Key` required) |
-| **History** | `GET /accounts/{id}/transactions`, `GET /transactions/{id}`, `GET /accounts/{id}/transactions/export.csv` | Filtered/paginated history, detail lookup, CSV export |
-| **Reports** | `GET /accounts/{id}/reports` | Cash flow buckets, category breakdown, 7-day weekly spending |
+| **Ledger** | `POST /accounts/{id}/deposits`, `POST /accounts/{id}/withdrawals`, `POST /transfers` | Idempotent, row-locked money movements (`Idempotency-Key` required) + `FAILED` audit logging |
+| **History** | `GET /accounts/{id}/transactions`, `GET /transactions/{id}`, `GET /accounts/{id}/transactions/export.csv` | Filtered (`type`, `category`, `status`, `minAmount`, `maxAmount`, `from`/`to`), paginated history & CSV export |
+| **Reports** | `GET /accounts/{id}/reports`, `GET /reports/system` | Cash flow buckets, category breakdown, 7-day weekly spending, and success/failure statistics |
 | **Savings** | `GET/POST /savings`, `GET/PATCH/DELETE /savings/{id}`, `POST /savings/{id}/contributions` | Goals CRUD, auto-save rules, atomic goal funding & refund |
 | **Recurring** | `GET/POST /recurring-payments`, `PATCH/DELETE /recurring-payments/{id}`, `POST .../pause`, `POST .../resume` | Scheduled & recurring payment lifecycle |
 | **Cards** | `GET/POST /cards`, `PATCH /cards/{id}`, `POST /cards/{id}/pin`, `POST /cards/{id}/report-lost` | Card issuance, freeze/limits toggles, PIN update, lost/stolen block |

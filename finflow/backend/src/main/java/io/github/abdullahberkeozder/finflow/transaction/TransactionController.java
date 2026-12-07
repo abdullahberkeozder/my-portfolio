@@ -93,8 +93,11 @@ public class TransactionController {
             @AuthenticationPrincipal CustomerPrincipal principal,
             @PathVariable UUID accountId,
             @RequestParam(required = false) String search,
+            @RequestParam(required = false) List<String> type,
             @RequestParam(required = false) List<String> category,
             @RequestParam(required = false) List<String> status,
+            @RequestParam(required = false) BigDecimal minAmount,
+            @RequestParam(required = false) BigDecimal maxAmount,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
             @RequestParam(defaultValue = "date") String sortBy,
@@ -102,7 +105,8 @@ public class TransactionController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
     ) {
-        return transactionService.listForAccount(principal, accountId, search, category, status, from, to, sortBy, sortDir, page, size);
+        return transactionService.listForAccount(principal, accountId, search, type, category, status,
+                minAmount, maxAmount, from, to, sortBy, sortDir, page, size);
     }
 
     @GetMapping(value = "/accounts/{accountId}/transactions/export.csv", produces = "text/csv")
@@ -110,12 +114,15 @@ public class TransactionController {
             @AuthenticationPrincipal CustomerPrincipal principal,
             @PathVariable UUID accountId,
             @RequestParam(required = false) String search,
+            @RequestParam(required = false) List<String> type,
             @RequestParam(required = false) List<String> category,
             @RequestParam(required = false) List<String> status,
+            @RequestParam(required = false) BigDecimal minAmount,
+            @RequestParam(required = false) BigDecimal maxAmount,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to
     ) {
-        String csv = transactionService.exportCsv(principal, accountId, search, category, status, from, to);
+        String csv = transactionService.exportCsv(principal, accountId, search, type, category, status, minAmount, maxAmount, from, to);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"finflow-transactions.csv\"")
                 .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))

@@ -101,4 +101,23 @@ public class AccountService {
         );
         return new AccountDto(id, customerId, name.trim(), accountNumber, normalizedCurrency, BigDecimal.ZERO.setScale(2), "ACTIVE", Instant.now());
     }
+
+    @Transactional
+    public AccountDto updateStatus(CustomerPrincipal principal, UUID accountId, String rawStatus) {
+        AccountDto current = getAuthorized(principal, accountId);
+        String nextStatus = rawStatus.trim().toUpperCase();
+        if (!List.of("ACTIVE", "FROZEN", "CLOSED").contains(nextStatus)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_STATUS", "Status must be ACTIVE, FROZEN, or CLOSED.");
+        }
+        if ("CLOSED".equals(nextStatus) && current.balance().compareTo(BigDecimal.ZERO) > 0) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "NON_ZERO_BALANCE",
+                    "Account balance must be zero before closing the account.");
+        }
+        if ("CLOSED".equals(current.status()) && !"CLOSED".equals(nextStatus)) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNT_CLOSED",
+                    "A closed account cannot be reactivated.");
+        }
+        jdbc.update("UPDATE accounts SET status = ? WHERE id = ?", nextStatus, accountId);
+        return getAuthorized(principal, accountId);
+    }
 }
