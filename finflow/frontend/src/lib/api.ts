@@ -137,6 +137,8 @@ export const api = {
       { method: 'POST', body: JSON.stringify(payload) },
       token
     ),
+  deleteRecipient: (token: string, recipientId: string) =>
+    apiFetch<void>(`/api/v1/recipients/${recipientId}`, { method: 'DELETE' }, token),
 
   deposit: (
     token: string,

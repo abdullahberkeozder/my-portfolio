@@ -135,13 +135,24 @@ For a deep dive into locking, idempotency, and database invariants, see [docs/AR
 
 ### 1. Start PostgreSQL & Backend API
 
+With Docker Compose:
+
 ```powershell
 Copy-Item .env.example .env
 docker compose up --build -d
 ```
 
+Or zero-install locally with embedded PostgreSQL (`local` profile, no external database required):
+
+```powershell
+cd backend
+.\mvnw.cmd -B -ntp spring-boot:run "-Dspring-boot.run.profiles=local"
+```
+
 - Health Check: `http://127.0.0.1:8080/actuator/health`
 - Interactive Swagger UI: `http://127.0.0.1:8080/swagger-ui/index.html`
+
+> **v3.1.0 UX/UI Highlights:** Includes `Ctrl+K` / `⌘K` Command Palette, interactive notification & profile popovers, stacked toast feedback, spring-eased modals & mobile slide-over drawer, interactive charts with tooltips/ring gauge, account freeze controls, full recurring/card/savings/settings modals, and live password strength checks.
 
 ### 2. Start the Frontend Dashboard
 
