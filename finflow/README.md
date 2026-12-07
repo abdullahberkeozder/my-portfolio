@@ -12,8 +12,10 @@ Built to combine **bank-grade ledger correctness** (integer minor-unit accountin
 flowchart LR
   UI["React 19 + TypeScript SPA<br/>(Vite 6 · FinanceHub Design System)"] -->|REST JSON + Idempotency-Key| API["Spring Boot 3.5 API<br/>(Java 21 · Spring Security BCrypt)"]
   API --> LEDGER["Transactional Ledger Core<br/>(Spring JDBC · Deterministic FOR UPDATE)"]
+  API --> INGEST["Bulk CSV Ingestion Engine<br/>(Async Streaming · 1M Rows · O(chunk) RAM)"]
   API --> MODULES["Domain Services<br/>(Savings · Recurring · Cards · Reports · Profile)"]
-  LEDGER --> DB[("PostgreSQL 16<br/>Flyway V1 · V2 · V3")]
+  LEDGER --> DB[("PostgreSQL 16<br/>Flyway V1 – V5")]
+  INGEST --> DB
   MODULES --> DB
   API --> DOCS["OpenAPI 3 / Swagger UI<br/>Spring Actuator Health"]
 ```
@@ -77,6 +79,13 @@ flowchart LR
 - **Real-Time Spending Limit Sliders:** Live *Daily ATM Withdrawal* and *Daily Purchase Limit* controls persisted immediately.
 - **Security Flows:** Password-verified **3-Step Change PIN** modal, **Report Lost or Stolen** permanent block, and **3-Step Request New Card** wizard (*Physical Metal* or *Instant Virtual*).
 
+### Bulk Customer Onboarding & High-Volume CSV Ingestion (Up to 1,000,000 Rows)
+- **Constant-Memory Streaming Pipeline (`O(chunkSize)`):** Multipart `.csv` uploads are staged to disk and streamed via a 64 KB `BufferedReader` in 2,500-row chunks without loading full files into heap memory.
+- **Parallel Background Execution:** A bounded `ThreadPoolTaskExecutor` (`bulkImportExecutor`) processes multiple concurrent CSV files simultaneously while updating live progress counters (`PENDING` → `PROCESSING` → `COMPLETED` / `PARTIALLY_COMPLETED` / `FAILED`).
+- **KYC Validation & Multi-Layer Deduplication:** Validates 8 mandatory columns (`Customer ID`, `First Name`, `Last Name`, `National ID`, `Email`, `Phone`, `Birth Date`, `Created Date`), including the 11-digit Turkish National ID modular checksum, email/phone/date formats, intra-file duplicates, central database duplicates (`ANY(?)` batch lookup), and concurrent multi-file insert races (`ON CONFLICT DO NOTHING` + `reWriteBatchedInserts=true`).
+- **Error Inspection & Streaming CSV Export:** 488px slide-over Error Report Drawer lists exact row numbers, error types (`VALIDATION` / `DUPLICATE`), reasons, and raw records, with streaming CSV export (`GET /api/v1/imports/{jobId}/errors/export.csv`).
+- **Included Sample & 1M Stress Generator:** Ready-to-run `samples/customers-onboarding-10k.csv` (10,500 rows) plus `scripts/generate-customers-csv.mjs --rows 1000000 --out samples/stress-1m.csv` for local 1M-row stress testing.
+
 ### Profile, Security & Authentication
 - Split-screen **Sign-In**, **Sign-Up** (auto-provisions default `USD` & `TRY` wallets), **Reset Password**, and **Instant Demo Access** (`Alex Johnson` & `Sarah Williams` pre-seeded with transactions, goals, recurring payments, and cards).
 - **Settings Hub:** Personal info, residential address, 2FA & Biometric toggles, Email/SMS/Push notification preferences, and password change with current-password verification.
@@ -91,6 +100,7 @@ flowchart LR
 | `V2__phase2_savings_recurring_profile.sql` | `savings_goals`, `goal_activities`, `recurring_payments`, plus profile address, 2FA, biometric, and notification columns on `customers` |
 | `V3__phase3_cards.sql` | `cards` (physical/virtual card metadata, BCrypt `pin_hash`, security toggles, and daily ATM/purchase limits) |
 | `V4__ledger_immutability_and_sequence.sql` | PostgreSQL `tx_reference_seq` sequence and `BEFORE DELETE` / `BEFORE UPDATE` triggers enforcing immutable finalized ledger rows |
+| `V5__bulk_customer_ingestion.sql` | Central KYC columns & uniqueness indexes on `customers`, `import_job_seq`, `import_jobs`, and `import_job_errors` |
 
 For a deep dive into locking, idempotency, and database invariants, see [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
 
@@ -123,6 +133,7 @@ For a deep dive into locking, idempotency, and database invariants, see [docs/AR
 | **Recurring** | `GET/POST /recurring-payments`, `PATCH/DELETE /recurring-payments/{id}`, `POST .../pause`, `POST .../resume` | Scheduled & recurring payment lifecycle |
 | **Cards** | `GET/POST /cards`, `PATCH /cards/{id}`, `POST /cards/{id}/pin`, `POST /cards/{id}/report-lost` | Card issuance, freeze/limits toggles, PIN update, lost/stolen block |
 | **Profile** | `GET/PATCH /profile`, `POST /profile/password` | Personal details, address, notification/security preferences |
+| **Ingestion** | `POST /imports`, `POST /imports/sample`, `GET /imports`, `GET /imports/{id}/errors`, `GET .../errors/export.csv` | Streaming bulk CSV onboarding (up to 1M rows), live job tracking & error CSV export |
 
 ---
 
@@ -192,7 +203,9 @@ finflow/
 │       │   ├── account/         # Multi-currency accounts
 │       │   ├── auth/            # SecurityConfig, BCrypt auth & DemoSeeder
 │       │   ├── card/            # Physical/virtual cards, limits & PIN
-│       │   ├── common/          # ProblemDetail handler & MoneyUtils
+│       │   ├── common/          # ProblemDetail handler, MoneyUtils & local embedded PG
+│       │   ├── customer/        # Customer directory & updates
+│       │   ├── ingestion/       # Streaming 1M-row CSV bulk onboarding engine
 │       │   ├── profile/         # Profile, address & security preferences
 │       │   ├── recipient/       # Saved recipients
 │       │   ├── recurring/       # Scheduled & recurring payments
@@ -202,15 +215,19 @@ finflow/
 │       ├── main/resources/db/migration/
 │       │   ├── V1__core_ledger.sql
 │       │   ├── V2__phase2_savings_recurring_profile.sql
-│       │   └── V3__phase3_cards.sql
-│       └── test/java/.../       # Unit & Testcontainers integration tests
+│       │   ├── V3__phase3_cards.sql
+│       │   ├── V4__ledger_immutability_and_sequence.sql
+│       │   └── V5__bulk_customer_ingestion.sql
+│       └── test/java/.../       # Unit & EmbeddedPostgres / Testcontainers tests
 ├── frontend/                    # React 19 + TypeScript + Vite 6 SPA
 │   └── src/
-│       ├── components/          # AppShell (Sidebar + Topbar)
+│       ├── components/          # AppShell, CommandPalette, Toast
 │       ├── features/            # auth, dashboard, transfer, transactions,
-│       │                        # recurring, cards, savings, reports, settings
+│       │                        # recurring, cards, savings, imports, reports, settings
 │       ├── lib/                 # Typed API client, types & formatters
 │       └── styles/              # FinanceHub-inspired CSS design system
+├── samples/                     # customers-onboarding-10k.csv (10,500-row sample dataset)
+├── scripts/                     # generate-customers-csv.mjs (10k / 1M streaming CSV generator)
 ├── compose.yaml
 ├── .env.example
 └── README.md

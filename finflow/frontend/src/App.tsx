@@ -5,6 +5,7 @@ import { ToastProvider, useToast } from './components/Toast';
 import AuthScreen from './features/auth/AuthScreen';
 import CardsPage from './features/cards/CardsPage';
 import DashboardPage from './features/dashboard/DashboardPage';
+import BulkImportsPage from './features/imports/BulkImportsPage';
 import RecurringPaymentsPage from './features/recurring/RecurringPaymentsPage';
 import ReportsPage from './features/reports/ReportsPage';
 import SavingsDetailPage from './features/savings/SavingsDetailPage';
@@ -325,6 +326,14 @@ function FinFlowApp() {
             refreshTick={refreshTick}
             onRefresh={refreshAll}
             onBack={() => setSelectedGoalId(null)}
+          />
+        )}
+
+        {tab === 'imports' && (
+          <BulkImportsPage
+            token={session.basicToken}
+            refreshTick={refreshTick}
+            onRefresh={refreshAll}
           />
         )}
 

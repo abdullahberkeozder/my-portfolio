@@ -8,7 +8,7 @@ This repository brings together marketplace and appointment products, a multi-cu
 
 | Project | What to explore | Main technologies |
 | --- | --- | --- |
-| [FinFlow](./finflow/README.md) | Multi-currency (`USD`/`TRY`) financial ledger, deadlock-free idempotent transfers, 5-step Send Money flow, savings goals, recurring payments, and physical/virtual card controls | Java 21, Spring Boot 3.5, PostgreSQL 16, Flyway, React 19, TypeScript, Vite, Docker |
+| [FinFlow](./finflow/README.md) | Multi-currency (`USD`/`TRY`) financial ledger, deadlock-free idempotent transfers, 5-step Send Money flow, 1M-row streaming bulk CSV customer onboarding, savings goals, recurring payments, and physical/virtual card controls | Java 21, Spring Boot 3.5, PostgreSQL 16, Flyway, React 19, TypeScript, Vite, Docker |
 | [Orkestra](./ankara-usta-app/README.md) | Service discovery, request-to-quote journeys, database-enforced transitions, and a transactional email worker | TypeScript, Next.js, React, PostgreSQL, Supabase, C#/ASP.NET Core |
 | [Resilience Kit](./resilience-kit/README.md) | Retry policies, backoff, circuit breaking, and the trade-offs of composing them | C#, .NET 10, xUnit |
 | [DevTool CLI](./devtool-cli/README.md) | Environment validation, SDK selection diagnostics, and JSON reports for CI | C#, .NET 10, System.Text.Json, xUnit |
@@ -28,8 +28,9 @@ FinFlow is a full-stack financial ledger and digital banking dashboard built wit
 - Exact `BIGINT` minor-unit accounting (`USD` and `TRY` wallets) eliminates floating-point rounding drift.
 - Transfers acquire PostgreSQL row locks (`FOR UPDATE`) in deterministic UUID order with configurable `lock_timeout` to prevent deadlocks.
 - Mandatory `Idempotency-Key` enforcement hashes payloads (`SHA-256`) and handles first execution (`201`), safe replay (`200`), payload conflict (`409`), and lock timeout (`503`).
-- Three Flyway migrations (`V1–V3`) model accounts, ledger transactions, idempotency records, saved recipients, savings goals & auto-save rules, scheduled recurring payments, and physical/virtual cards.
-- The React + TypeScript frontend covers a 5-step Send Money flow, filterable transaction history with CSV export and slide-over detail drawer, 7-day weekly spending & cash-flow reports, savings goal CRUD with atomic funding, recurring payment pause/resume, card limit sliders & PIN changes, and profile security settings.
+- Three Flyway migrations (`V1–V3`) — plus `V4` database-level ledger immutability triggers and `V5` bulk CSV ingestion tables — model accounts, ledger transactions, idempotency records, saved recipients, savings goals & auto-save rules, scheduled recurring payments, physical/virtual cards, and async onboarding jobs (`import_jobs`, `import_job_errors`).
+- Streaming **Bulk Customer Onboarding** engine processes up to 1,000,000 CSV rows in 2,500-row `BufferedReader` chunks (`O(chunkSize)` memory), validates 11-digit T.C. National ID checksums, deduplicates intra-file/DB/concurrent uploads with `reWriteBatchedInserts=true`, and streams error reports to CSV.
+- The React + TypeScript frontend covers a `Ctrl+K` Command Palette, 5-step Send Money flow, filterable transaction history with CSV export and slide-over detail drawer, 7-day weekly spending & cash-flow reports, bulk CSV drag-and-drop ingestion with live progress & error drawer, savings goal CRUD with atomic funding, recurring payment pause/resume, card limit sliders & PIN changes, and profile security settings.
 
 [Project documentation](./finflow/README.md) |
 [Backend source](./finflow/backend/src/main/java/io/github/abdullahberkeozder/finflow/) |

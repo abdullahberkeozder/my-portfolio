@@ -206,3 +206,52 @@ export interface BankCard {
   status: 'ACTIVE' | 'FROZEN' | 'REPLACED';
   createdAt: string;
 }
+
+export interface ImportJob {
+  id: string;
+  jobReference: string;
+  fileName: string;
+  fileSizeBytes: number;
+  status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'PARTIALLY_COMPLETED' | 'FAILED';
+  totalRows: number;
+  processedRows: number;
+  succeededRows: number;
+  failedRows: number;
+  duplicateRows: number;
+  progressPercent: number;
+  durationMs: number;
+  rowsPerSecond: number;
+  failureSummary: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+}
+
+export interface ImportOverview {
+  totalJobs: number;
+  totalOnboardedCustomers: number;
+  activeJobs: number;
+  items: ImportJob[];
+  page: number;
+  size: number;
+  hasNext: boolean;
+}
+
+export interface ImportErrorRow {
+  id: number;
+  rowNumber: number;
+  errorType: 'VALIDATION' | 'DUPLICATE';
+  externalCustomerId: string | null;
+  errorMessage: string;
+  rawRecord: string | null;
+  createdAt: string;
+}
+
+export interface ImportErrorPage {
+  items: ImportErrorRow[];
+  totalCount: number;
+  page: number;
+  size: number;
+  hasNext: boolean;
+}
+

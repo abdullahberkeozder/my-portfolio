@@ -7,8 +7,12 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  servlet:
+    multipart:
+      max-file-size: 200MB
+      max-request-size: 200MB
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/finflow}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/finflow?reWriteBatchedInserts=true}
     username: ${DB_USER:finflow}
     password: ${DB_PASSWORD:finflow_dev_pass}
     hikari:
@@ -32,3 +36,8 @@ finflow:
     seed-enabled: ${DEMO_SEED_ENABLED:true}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  ingestion:
+    max-file-bytes: ${IMPORT_MAX_FILE_BYTES:157286400}
+    max-rows: ${IMPORT_MAX_ROWS:1000000}
+    chunk-size: ${IMPORT_CHUNK_SIZE:2500}
+    worker-threads: ${IMPORT_WORKER_THREADS:4}

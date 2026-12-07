@@ -13,6 +13,7 @@ import {
   Search,
   Send,
   Settings,
+  UploadCloud,
   X,
 } from 'lucide-react';
 import type { NavTab } from './AppShell';
@@ -98,6 +99,15 @@ export default function CommandPalette({
         keywords: 'savings goals auto save interest',
         icon: <PiggyBank size={16} />,
         run: () => onNavigate('savings'),
+      },
+      {
+        id: 'nav-imports',
+        group: 'Navigation',
+        label: 'Go to Bulk Onboarding',
+        hint: 'High-volume CSV customer ingestion',
+        keywords: 'bulk onboarding csv import ingestion kyc 1m',
+        icon: <UploadCloud size={16} />,
+        run: () => onNavigate('imports'),
       },
       {
         id: 'nav-reports',

@@ -5,6 +5,9 @@ import type {
   BankCard,
   Currency,
   DemoUserSummary,
+  ImportErrorPage,
+  ImportJob,
+  ImportOverview,
   Recipient,
   RecurringOverview,
   RecurringPayment,
@@ -408,4 +411,81 @@ export const api = {
     ),
   reportCardLost: (token: string, cardId: string) =>
     apiFetch<void>(`/api/v1/cards/${cardId}/report-lost`, { method: 'POST' }, token),
+
+  // Bulk Customer Onboarding & Ingestion
+  listImports: (token: string, status?: string, page = 0, size = 10) => {
+    const qs = new URLSearchParams({ page: String(page), size: String(size) });
+    if (status) qs.set('status', status);
+    return apiFetch<ImportOverview>(`/api/v1/imports?${qs.toString()}`, {}, token);
+  },
+  getImportJob: (token: string, jobId: string) =>
+    apiFetch<ImportJob>(`/api/v1/imports/${jobId}`, {}, token),
+  uploadImportCsv: async (token: string, file: File): Promise<ImportJob> => {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await fetch('/api/v1/imports', {
+      method: 'POST',
+      headers: { Authorization: token },
+      body: form,
+    });
+    const text = await res.text();
+    const body = text ? JSON.parse(text) : null;
+    if (!res.ok) {
+      throw new ApiError(
+        res.status,
+        body?.code || body?.title || 'UPLOAD_FAILED',
+        body?.detail || body?.message || `Upload failed (${res.status})`
+      );
+    }
+    return body as ImportJob;
+  },
+  runSampleImport: (token: string) =>
+    apiFetch<ImportJob>('/api/v1/imports/sample', { method: 'POST' }, token),
+  downloadSampleCsv: async (token: string) => {
+    const res = await fetch('/api/v1/imports/sample.csv', {
+      headers: { Authorization: token },
+    });
+    if (!res.ok) throw new ApiError(res.status, 'DOWNLOAD_FAILED', 'Could not download sample CSV.');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'customers-onboarding-10k.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+  listImportErrors: (
+    token: string,
+    jobId: string,
+    params: { errorType?: string; search?: string; page?: number; size?: number } = {}
+  ) => {
+    const qs = new URLSearchParams({
+      page: String(params.page ?? 0),
+      size: String(params.size ?? 20),
+    });
+    if (params.errorType) qs.set('errorType', params.errorType);
+    if (params.search) qs.set('search', params.search);
+    return apiFetch<ImportErrorPage>(`/api/v1/imports/${jobId}/errors?${qs.toString()}`, {}, token);
+  },
+  downloadImportErrorsCsv: async (
+    token: string,
+    jobId: string,
+    jobReference: string,
+    errorType?: string
+  ) => {
+    const qs = new URLSearchParams();
+    if (errorType) qs.set('errorType', errorType);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    const res = await fetch(`/api/v1/imports/${jobId}/errors/export.csv${suffix}`, {
+      headers: { Authorization: token },
+    });
+    if (!res.ok) throw new ApiError(res.status, 'EXPORT_FAILED', 'Could not export error report CSV.');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `import-errors-${jobReference}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
 };

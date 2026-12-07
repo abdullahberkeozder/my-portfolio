@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Profile;
 
 import javax.sql.DataSource;
 import java.io.IOException;
+import java.util.Map;
 
 @Configuration
 @Profile("local")
@@ -21,6 +22,6 @@ public class LocalEmbeddedPostgresConfig {
     @Bean
     @Primary
     public DataSource localDataSource(EmbeddedPostgres pg) {
-        return pg.getPostgresDatabase();
+        return pg.getDatabase("postgres", "postgres", Map.of("reWriteBatchedInserts", "true"));
     }
 }

@@ -16,13 +16,14 @@ import {
   Search,
   Settings,
   Shield,
+  UploadCloud,
   User,
   X,
 } from 'lucide-react';
 import { formatDateShort, formatMoney } from '../lib/api';
 import type { Account, AuthUser, RecurringPayment, SavingsGoal, Transaction } from '../lib/types';
 
-export type NavTab = 'overview' | 'transactions' | 'recurring' | 'cards' | 'savings' | 'reports' | 'settings';
+export type NavTab = 'overview' | 'transactions' | 'recurring' | 'cards' | 'savings' | 'imports' | 'reports' | 'settings';
 
 interface Props {
   user: AuthUser;
@@ -207,6 +208,17 @@ export default function AppShell({
           >
             <span className="nav-item-left">
               <PiggyBank size={18} /> Savings
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`nav-item ${activeTab === 'imports' ? 'active' : ''}`}
+            aria-current={activeTab === 'imports' ? 'page' : undefined}
+            onClick={() => selectTab('imports')}
+          >
+            <span className="nav-item-left">
+              <UploadCloud size={18} /> Bulk Onboarding
             </span>
           </button>
 

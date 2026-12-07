@@ -97,3 +97,18 @@ For transaction history (`GET /api/v1/accounts/{accountId}/transactions`), FinFl
 ## 8. RFC 7807 Problem Details & Structured Validation Errors
 
 `spring.mvc.problemdetails.enabled: true` is paired with a custom `@RestControllerAdvice` (`GlobalExceptionHandler`) so every error follows **RFC 7807** (`application/problem+json`) with machine-readable `code`, `timestamp`, and—for `@Valid` bean-validation failures—a structured `fieldErrors` list (`field`, `message`, `rejectedValue`) rather than only a generic `"Invalid request content."` message.
+
+---
+
+## 9. Bulk Customer Onboarding & 1M-Row Streaming CSV Ingestion
+
+FinFlow's `ingestion` module is engineered to process CSV files up to **1,000,000 rows** under bounded heap memory while supporting concurrent multi-file uploads:
+
+- **Constant-Memory Streaming (`O(chunkSize)`):** Uploaded multipart files are streamed to a temporary file (`MultipartFile.transferTo`), pre-scanned for data row count with a 64 KB buffer, and processed line by line via `BufferedReader` in **2,500-row chunks**. Full files are never materialized in JVM memory.
+- **Parallel Worker Pool:** `IngestionAsyncConfig` configures a dedicated `ThreadPoolTaskExecutor` (`bulkImportExecutor`) so multiple uploaded CSV files execute concurrently without blocking HTTP request threads (`202 Accepted` + `Location` header).
+- **Multi-Stage Deduplication & Batch Writes:**
+  1. **Field & Checksum Validation (`CsvCustomerRowParser` + `NationalIdValidator`):** Validates all 8 columns (`Customer ID`, `First Name`, `Last Name`, `National ID` 11-digit modular checksum, `Email`, `Phone`, `Birth Date`, `Created Date`) and aggregates every per-row error.
+  2. **Intra-Chunk Deduplication:** `HashSet` checks catch duplicates within the active 2,500-row chunk before touching PostgreSQL.
+  3. **Batched Database Lookup:** A single `ANY(?)` PostgreSQL query checks `external_customer_id`, `national_id`, and `LOWER(email)` across the entire chunk.
+  4. **Concurrent-Safe Batch Inserts:** Valid survivors are written via `JdbcTemplate.batchUpdate` with `reWriteBatchedInserts=true` and `ON CONFLICT DO NOTHING`, followed by an index-backed lookup on `import_job_id` to detect and audit any concurrent cross-file duplicate collisions.
+- **Streaming Error Reports:** Failed and duplicate rows are persisted to `import_job_errors` with exact 1-based row numbers and streamed back to clients via `StreamingResponseBody` in 5,000-row keyset batches (`GET /api/v1/imports/{jobId}/errors/export.csv`).
