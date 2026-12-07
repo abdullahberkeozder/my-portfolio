@@ -2,7 +2,7 @@
 
 I build web applications and backend services, with a focus on how they behave beyond the happy path: failed requests, conflicting updates, permissions, and recovery.
 
-This repository brings together marketplace and appointment products, a multi-currency financial ledger platform, a small C# resilience library, and a hotel operations application. Each project has its own setup and documentation.
+This repository brings together marketplace and appointment products, a multi-currency financial ledger and 1M-row bulk customer onboarding platform, a small C# resilience library, and a hotel operations application. Each project has its own setup and documentation.
 
 ## Start here
 
@@ -19,20 +19,22 @@ This repository brings together marketplace and appointment products, a multi-cu
 For backend and reliability work, start with [FinFlow](./finflow/README.md), the [notification worker](./ankara-usta-app/services/AnkaraUsta.NotificationWorker/README.md), [Resilience Kit](./resilience-kit/README.md), and [DevTool CLI](./devtool-cli/README.md).
 For product flows and interfaces, start with [FinFlow](./finflow/README.md), [Orkestra](./ankara-usta-app/README.md), or [Umut Usta](./the-welding-expert-app/README.md).
 
-## FinFlow | Multi-currency financial ledger & digital banking
+## FinFlow | Multi-currency financial ledger, digital banking & bulk onboarding
 
-FinFlow is a full-stack financial ledger and digital banking dashboard built with Java 21, Spring Boot 3.5, PostgreSQL 16 (Flyway), and React 19 + TypeScript. It focuses on transactional consistency under concurrency alongside a complete consumer fintech interface.
+FinFlow is a full-stack financial ledger, digital banking, and high-volume customer onboarding platform built with Java 21, Spring Boot 3.5, PostgreSQL 16 (Flyway), and React 19 + TypeScript. It focuses on transactional consistency under concurrency and constant-memory streaming ingestion alongside a complete consumer fintech and operations interface.
 
 ### Engineering work
 
 - Exact `BIGINT` minor-unit accounting (`USD` and `TRY` wallets) eliminates floating-point rounding drift.
 - Transfers acquire PostgreSQL row locks (`FOR UPDATE`) in deterministic UUID order with configurable `lock_timeout` to prevent deadlocks.
 - Mandatory `Idempotency-Key` enforcement hashes payloads (`SHA-256`) and handles first execution (`201`), safe replay (`200`), payload conflict (`409`), and lock timeout (`503`).
-- Three Flyway migrations (`V1–V3`) — plus `V4` database-level ledger immutability triggers and `V5` bulk CSV ingestion tables — model accounts, ledger transactions, idempotency records, saved recipients, savings goals & auto-save rules, scheduled recurring payments, physical/virtual cards, and async onboarding jobs (`import_jobs`, `import_job_errors`).
-- Streaming **Bulk Customer Onboarding** engine processes up to 1,000,000 CSV rows in 2,500-row `BufferedReader` chunks (`O(chunkSize)` memory), validates 11-digit T.C. National ID checksums, deduplicates intra-file/DB/concurrent uploads with `reWriteBatchedInserts=true`, and streams error reports to CSV.
-- The React + TypeScript frontend covers a `Ctrl+K` Command Palette, 5-step Send Money flow, filterable transaction history with CSV export and slide-over detail drawer, 7-day weekly spending & cash-flow reports, bulk CSV drag-and-drop ingestion with live progress & error drawer, savings goal CRUD with atomic funding, recurring payment pause/resume, card limit sliders & PIN changes, and profile security settings.
+- Five Flyway migrations (`V1–V5`) — including `V4` database-level ledger immutability triggers (`BEFORE DELETE` / `BEFORE UPDATE`) and `V5` central KYC uniqueness indexes & async ingestion tables — model accounts, ledger transactions, idempotency records, saved recipients, savings goals & auto-save rules, scheduled recurring payments, physical/virtual cards, and background import jobs (`import_jobs`, `import_job_errors`).
+- Streaming **Bulk Customer Onboarding** engine processes up to 1,000,000 CSV rows in 2,500-row `BufferedReader` chunks (`O(chunkSize)` memory), validates 8 mandatory KYC columns including 11-digit Turkish National ID modular checksums, deduplicates intra-file/DB/concurrent uploads with `reWriteBatchedInserts=true`, and streams error reports to CSV alongside a bundled 10,500-row sample dataset and 1M-row CLI stress generator.
+- Standardized RFC 7807 `ProblemDetail` validation contracts (`fieldErrors`), `O(1)` keyset cursor pagination, and 78 automated unit and PostgreSQL integration tests (EmbeddedPostgres & Testcontainers).
+- The React + TypeScript frontend covers a `Ctrl+K` Command Palette, 5-step Send Money flow, filterable transaction history with CSV export and slide-over detail drawer, 7-day weekly spending & cash-flow reports, bulk CSV drag-and-drop ingestion with live `900ms` progress & error drawer, savings goal CRUD with atomic funding, recurring payment pause/resume, card limit sliders & PIN changes, and profile security settings.
 
 [Project documentation](./finflow/README.md) |
+[Architecture decisions](./finflow/docs/ARCHITECTURE.md) |
 [Backend source](./finflow/backend/src/main/java/io/github/abdullahberkeozder/finflow/) |
 [Flyway migrations](./finflow/backend/src/main/resources/db/migration/) |
 [Frontend source](./finflow/frontend/src/)
@@ -113,7 +115,7 @@ These are independent projects rather than a single application. Dependencies, e
 
 | Project | Getting started |
 | --- | --- |
-| FinFlow | Docker & Node.js 20+; copy `finflow/.env.example` to `.env`, run `docker compose up --build -d` in `finflow`, then start the dashboard with `npm --prefix frontend install` and `npm --prefix frontend run dev`. |
+| FinFlow | Docker or JDK 21+ & Node.js 20+; copy `finflow/.env.example` to `.env` and run `docker compose up --build -d` (or zero-install embedded PostgreSQL via `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"` in `finflow/backend`), start the dashboard (`npm --prefix frontend install` and `npm --prefix frontend run dev`), and optionally generate a 1M-row stress CSV with `node scripts/generate-customers-csv.mjs --rows 1000000 --out samples/customers-stress-1m.csv` in `finflow`. |
 | Orkestra | Node.js 22.13+; see its README for environment setup, then run `npm ci` and `npm run dev` in `ankara-usta-app`. The worker requires .NET 10. |
 | Resilience Kit | Install the .NET 10 SDK, then run `dotnet test resilience-kit/ResilienceKit.slnx` from the repository root. |
 | DevTool CLI | Install the .NET 10 SDK, then run `dotnet test devtool-cli/DevTool.slnx`. You can pack it via `dotnet pack devtool-cli/src/DevTool/DevTool.csproj --configuration Release`. |

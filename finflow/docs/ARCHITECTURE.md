@@ -13,6 +13,7 @@ FinFlow is structured as a **domain-oriented modular monolith** on **Java 21 + S
 - `account/` — Multi-currency (`USD`, `TRY`) wallet lifecycle (`ACTIVE`, `FROZEN`, `CLOSED`) and balance queries.
 - `transaction/` — Core financial ledger (`DEPOSIT`, `WITHDRAWAL`, `TRANSFER`), idempotency enforcement, deterministic row locking, failure audit recording, filtered history, and CSV export.
 - `report/` — Account-level cash-flow analytics (daily/weekly/monthly buckets, 7-day spending chart, category breakdown, success/failure statistics) and admin system-wide reports.
+- `ingestion/` — Asynchronous constant-memory (`O(chunkSize)`) CSV customer onboarding engine scaling to 1,000,000 rows per file, 11-digit National ID & KYC validation, multi-layer deduplication, and streaming CSV error exports.
 - `recipient/`, `savings/`, `recurring/`, `card/`, `profile/` — Consumer banking modules built cleanly on top of the core ledger.
 
 **Why Spring JDBC over ORM/JPA?**  
