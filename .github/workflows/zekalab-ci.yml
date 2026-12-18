@@ -1,0 +1,37 @@
+name: ZekaLab CI
+
+on:
+  push:
+    paths:
+      - "zekalab/**"
+      - ".github/workflows/zekalab-ci.yml"
+  pull_request:
+    paths:
+      - "zekalab/**"
+      - ".github/workflows/zekalab-ci.yml"
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: zekalab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: zekalab/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build all workspaces (shared, api, web)
+        run: npm run build
+
+      - name: Run API, Anti-Cheat, SQL & LangGraph test suite
+        run: npm run test:api
+
+      - name: Run PostgreSQL 16 composite-index SQL benchmark
+        run: npm run bench:sql
