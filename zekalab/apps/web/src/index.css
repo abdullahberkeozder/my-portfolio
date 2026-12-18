@@ -4,46 +4,202 @@
 
 @theme {
   --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-sans: "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
+/*
+ * ZekaLab Unified Design System
+ * Synthesized from 3 category-leading platforms:
+ *  - Brilliant.org: warm editorial canvas (#F5F3F1), tactile 3D bottom-bevel buttons,
+ *                   pill progress bars, Vibrant Green (#29CC57) & playful cognitive clarity.
+ *  - Chess.com / Lumosity: Elo rating badges, Top-3 podium leaderboards, tier ranks,
+ *                   color-coded cognitive pillar cards (Logic / Numeric / Verbal / Spatial).
+ *  - Linear.app: near-black surface elevation ladder (#08090A -> #0F1011 -> #18191A),
+ *                   razor-thin 1px hairline borders, crisp monospace telemetry & keycaps.
+ */
+
 :root {
-  --bg-canvas: #F8F9FA;
+  --bg-canvas: #F5F3F1;
+  --bg-sidebar: #EFECE8;
   --bg-surface: #FFFFFF;
-  --border-subtle: #E4E8EE;
-  --text-primary: #111827;
-  --text-muted: #5B6472;
-  --accent-primary: #1D4ED8;
-  --accent-warm: #D97706;
-  --semantic-success: #059669;
-  --semantic-danger: #DC2626;
+  --bg-surface-elevated: #FAF9F7;
+  --border-hairline: #E2DED8;
+  --border-strong: #CEC8BE;
+  --text-primary: #19232D;
+  --text-secondary: #52606D;
+  --text-muted: #7B8794;
+
+  --accent-brilliant: #29CC57;
+  --accent-brilliant-deep: #1FA143;
+  --accent-blue: #1D4ED8;
+  --accent-blue-deep: #1E40AF;
+  --accent-indigo: #5E6AD2;
+  --accent-amber: #D97706;
+  --accent-danger: #DC2626;
 }
 
 .dark {
-  --bg-canvas: #0F1419;
-  --bg-surface: #182028;
-  --border-subtle: #27323F;
-  --text-primary: #F3F4F6;
-  --text-muted: #9CA3AF;
-  --accent-primary: #3B82F6;
-  --accent-warm: #F59E0B;
-  --semantic-success: #10B981;
-  --semantic-danger: #EF4444;
+  --bg-canvas: #08090A;
+  --bg-sidebar: #0F1011;
+  --bg-surface: #141517;
+  --bg-surface-elevated: #1C1E21;
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --text-primary: #F7F8F8;
+  --text-secondary: #A0A6B0;
+  --text-muted: #6C727F;
+
+  --accent-brilliant: #29CC57;
+  --accent-brilliant-deep: #1B913C;
+  --accent-blue: #4F7DF3;
+  --accent-blue-deep: #2C55C9;
+  --accent-indigo: #6B77E8;
+  --accent-amber: #F59E0B;
+  --accent-danger: #EF4444;
 }
 
+html,
 body {
   font-family: var(--font-sans);
   background-color: var(--bg-canvas);
   color: var(--text-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
 h1, h2, h3, h4 {
   font-family: var(--font-display);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
 .tabular-nums {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+/* Brilliant.org tactile 3D button primitives */
+.btn-tactile {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  border-radius: 14px;
+  transition: transform 90ms ease, border-bottom-width 90ms ease, filter 120ms ease, background-color 120ms ease;
+  cursor: pointer;
+}
+.btn-tactile:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+.btn-tactile:not(:disabled):hover {
+  filter: brightness(1.03);
+}
+.btn-tactile:not(:disabled):active {
+  transform: translateY(2px);
+}
+
+.btn-brilliant {
+  background: #29CC57;
+  color: #092612;
+  border: 1px solid #22B34B;
+  border-bottom: 4px solid #1B8F3C;
+}
+.btn-brilliant:not(:disabled):active {
+  border-bottom-width: 2px;
+}
+
+.btn-cobalt {
+  background: #1D4ED8;
+  color: #FFFFFF;
+  border: 1px solid #1E40AF;
+  border-bottom: 4px solid #172E83;
+}
+.btn-cobalt:not(:disabled):active {
+  border-bottom-width: 2px;
+}
+
+.btn-amber {
+  background: #FFFBEB;
+  color: #92400E;
+  border: 1px solid #FCD34D;
+  border-bottom: 4px solid #D97706;
+}
+.dark .btn-amber {
+  background: rgba(245, 158, 11, 0.14);
+  color: #FCD34D;
+  border-color: rgba(245, 158, 11, 0.4);
+  border-bottom-color: rgba(217, 119, 6, 0.75);
+}
+.btn-amber:not(:disabled):active {
+  border-bottom-width: 2px;
+}
+
+.btn-surface {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-hairline);
+  border-bottom: 3px solid var(--border-strong);
+}
+.btn-surface:not(:disabled):active {
+  border-bottom-width: 1px;
+}
+
+/* Linear hairline card primitive */
+.surface-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 16px;
+}
+
+.surface-elevated {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+}
+
+/* Subtle celebratory pop animation */
+@keyframes zeka-pop {
+  0% { transform: scale(0.96); opacity: 0; }
+  60% { transform: scale(1.015); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.animate-zeka-pop {
+  animation: zeka-pop 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-zeka-pop {
+    animation: none;
+  }
+}
+
+/* Keycap badge (Linear / Brilliant hybrid) */
+.keycap {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-bottom: 2px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+
+/* Subtle geometric background grid on hero stage */
+.bg-editorial-grid {
+  background-image:
+    linear-gradient(to right, rgba(25, 35, 45, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(25, 35, 45, 0.04) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+.dark .bg-editorial-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 28px 28px;
 }
