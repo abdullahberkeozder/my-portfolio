@@ -129,6 +129,8 @@ export const api = {
         options_tr: string[];
         options_en: string[];
         correct_option_index: number;
+        explanation_tr: string;
+        explanation_en: string;
         quality_score: number;
         retry_count: number;
         verifier_reasoning: string;
@@ -157,6 +159,26 @@ export const api = {
     apiFetch<{ ok: boolean; status: string }>(`/api/agent/questions/${questionId}/publish`, role, {
       method: "POST",
     }),
+
+  updateDraftQuestion: (
+    role: UserRole,
+    questionId: string,
+    payload: {
+      difficultyRating: number;
+      promptTr: string;
+      promptEn: string;
+      optionsTr: [string, string, string, string];
+      optionsEn: [string, string, string, string];
+      correctOptionIndex: number;
+      explanationTr: string;
+      explanationEn: string;
+    }
+  ) =>
+    apiFetch<{ ok: boolean; questionId: string; difficultyRating: number }>(
+      `/api/agent/questions/${questionId}`,
+      role,
+      { method: "PATCH", body: JSON.stringify(payload) }
+    ),
 
   rejectQuestion: (role: UserRole, questionId: string) =>
     apiFetch<{ ok: boolean; status: string }>(`/api/agent/questions/${questionId}/reject`, role, {

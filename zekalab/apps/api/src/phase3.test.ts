@@ -52,6 +52,63 @@ describe("ZekaLab Phase 3 — LangGraph Blind Verifier, Socratic Hint & n8n Work
     expect(runsRes.body.summary.selfHealedCount).toBeGreaterThanOrEqual(1);
   });
 
+  it("allows editors to edit pending_review drafts via PATCH /api/agent/questions/:id and rejects unauthorized/published edits", async () => {
+    const genRes = await request(app)
+      .post("/api/agent/generate-question")
+      .set("X-Demo-Role", "editor")
+      .send({ category: "numeric", targetDifficulty: 1350, simulateRetry: false });
+    expect(genRes.status).toBe(201);
+    const questionId = genRes.body.questionId as string;
+
+    const validUpdate = {
+      difficultyRating: 1520,
+      promptTr: "Düzenlenmiş sayısal dizi: 5, 10, 20, 40, ?",
+      promptEn: "Edited numeric sequence: 5, 10, 20, 40, ?",
+      optionsTr: ["60", "80", "100", "120"],
+      optionsEn: ["60", "80", "100", "120"],
+      correctOptionIndex: 1,
+      explanationTr: "Her terim bir öncekinin 2 katıdır: 40 × 2 = 80.",
+      explanationEn: "Each term doubles the previous one: 40 × 2 = 80.",
+    };
+
+    const playerDenied = await request(app)
+      .patch(`/api/agent/questions/${questionId}`)
+      .set("X-Demo-Role", "player")
+      .send(validUpdate);
+    expect(playerDenied.status).toBe(403);
+
+    const badUuid = await request(app)
+      .patch("/api/agent/questions/not-a-uuid")
+      .set("X-Demo-Role", "editor")
+      .send(validUpdate);
+    expect(badUuid.status).toBe(400);
+
+    const patchRes = await request(app)
+      .patch(`/api/agent/questions/${questionId}`)
+      .set("X-Demo-Role", "editor")
+      .send(validUpdate);
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.difficultyRating).toBe(1520);
+
+    const queueRes = await request(app).get("/api/agent/review-queue").set("X-Demo-Role", "editor");
+    const edited = queueRes.body.items.find((i: { question_id: string }) => i.question_id === questionId);
+    expect(edited).toBeTruthy();
+    expect(edited.difficulty_rating).toBe(1520);
+    expect(edited.prompt_en).toBe(validUpdate.promptEn);
+    expect(edited.correct_option_index).toBe(1);
+
+    const pubRes = await request(app)
+      .post(`/api/agent/questions/${questionId}/publish`)
+      .set("X-Demo-Role", "editor");
+    expect(pubRes.status).toBe(200);
+
+    const conflictAfterPublish = await request(app)
+      .patch(`/api/agent/questions/${questionId}`)
+      .set("X-Demo-Role", "editor")
+      .send(validUpdate);
+    expect(conflictAfterPublish.status).toBe(409);
+  });
+
   it("delivers progressive Level 1 & Level 2 Socratic hints and blocks Level 3 with 409", async () => {
     const startRes = await request(app)
       .post("/api/sessions/start")

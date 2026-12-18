@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
@@ -15,7 +15,9 @@ import {
   Cpu,
   Layers,
   Lock,
+  Pencil,
   RefreshCw,
+  Save,
   ShieldCheck,
   X,
 } from "lucide-react";
@@ -159,6 +161,34 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
   const [showRawJson, setShowRawJson] = useState(false);
   const [copiedJson, setCopiedJson] = useState(false);
 
+  const [editingItem, setEditingItem] = useState<{
+    questionId: string;
+    category: CognitiveCategory;
+    difficultyRating: number;
+    promptTr: string;
+    promptEn: string;
+    optionsTr: [string, string, string, string];
+    optionsEn: [string, string, string, string];
+    correctOptionIndex: number;
+    explanationTr: string;
+    explanationEn: string;
+  } | null>(null);
+  const [editLangTab, setEditLangTab] = useState<"tr" | "en">(locale);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!editingItem) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !savingDraft) {
+        setEditingItem(null);
+        setModalError(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editingItem, savingDraft]);
+
   const canAccess = role === "editor" || role === "admin";
 
   const queueQuery = useQuery({
@@ -232,6 +262,62 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
       setActionError(err instanceof Error ? err.message : "Action failed");
     } finally {
       setBusyQuestionId(null);
+    }
+  };
+
+  const openEditModal = (item: NonNullable<typeof queueQuery.data>["items"][number]) => {
+    setModalError(null);
+    setEditLangTab(locale);
+    setEditingItem({
+      questionId: item.question_id,
+      category: item.category,
+      difficultyRating: item.difficulty_rating,
+      promptTr: item.prompt_tr,
+      promptEn: item.prompt_en,
+      optionsTr: [
+        item.options_tr[0] ?? "",
+        item.options_tr[1] ?? "",
+        item.options_tr[2] ?? "",
+        item.options_tr[3] ?? "",
+      ],
+      optionsEn: [
+        item.options_en[0] ?? "",
+        item.options_en[1] ?? "",
+        item.options_en[2] ?? "",
+        item.options_en[3] ?? "",
+      ],
+      correctOptionIndex: item.correct_option_index,
+      explanationTr: item.explanation_tr ?? "",
+      explanationEn: item.explanation_en ?? "",
+    });
+  };
+
+  const handleSaveDraft = async (andPublish: boolean) => {
+    if (!editingItem) return;
+    setModalError(null);
+    setSavingDraft(true);
+    try {
+      const clampedElo = Math.min(2200, Math.max(800, Number(editingItem.difficultyRating) || 1300));
+      await api.updateDraftQuestion(role, editingItem.questionId, {
+        difficultyRating: clampedElo,
+        promptTr: editingItem.promptTr,
+        promptEn: editingItem.promptEn,
+        optionsTr: editingItem.optionsTr,
+        optionsEn: editingItem.optionsEn,
+        correctOptionIndex: editingItem.correctOptionIndex,
+        explanationTr: editingItem.explanationTr,
+        explanationEn: editingItem.explanationEn,
+      });
+      if (andPublish) {
+        await api.publishQuestion(role, editingItem.questionId);
+      }
+      await qc.invalidateQueries({ queryKey: ["review-queue"] });
+      await qc.invalidateQueries({ queryKey: ["agent-runs"] });
+      setEditingItem(null);
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : "Failed to save draft");
+    } finally {
+      setSavingDraft(false);
     }
   };
 
@@ -772,7 +858,16 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => openEditModal(item)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--border-strong)] disabled:opacity-45"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      {locale === "tr" ? "Düzenle" : "Edit Draft"}
+                    </button>
                     <button
                       type="button"
                       disabled={isBusy}
@@ -946,6 +1041,224 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
           </div>
         )}
       </section>
+
+      {/* HITL Draft Editor Modal (Linear-grade precision) */}
+      {editingItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+          onClick={() => {
+            if (!savingDraft) {
+              setEditingItem(null);
+              setModalError(null);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hitl-draft-editor-title"
+            onClick={(e) => e.stopPropagation()}
+            className="surface-card animate-zeka-pop flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden shadow-2xl"
+          >
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] px-5 py-3.5">
+              <div className="flex items-center gap-2.5">
+                <Pencil className="h-4 w-4 text-[#1D4ED8] dark:text-[#6B77E8]" />
+                <h3 id="hitl-draft-editor-title" className="text-sm font-bold text-[var(--text-primary)]">
+                  {locale === "tr" ? "HITL Taslak Düzenleyici" : "HITL Draft Editor"}
+                </h3>
+                <span className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${CATEGORY_META[editingItem.category].bg}`}>
+                  {CATEGORY_META[editingItem.category][locale]}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={savingDraft}
+                onClick={() => {
+                  setEditingItem(null);
+                  setModalError(null);
+                }}
+                aria-label={locale === "tr" ? "Kapat" : "Close"}
+                className="rounded-lg p-1 text-[var(--text-muted)] transition hover:bg-black/5 hover:text-[var(--text-primary)] dark:hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 space-y-4 overflow-y-auto p-5">
+              {modalError && (
+                <div className="flex items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-500/40 dark:bg-rose-950/40 dark:text-rose-200">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span>{modalError}</span>
+                </div>
+              )}
+
+              {/* TR / EN Tabs + Target Elo */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] p-1">
+                  {(["tr", "en"] as const).map((lang) => (
+                    <button
+                      key={lang}
+                      type="button"
+                      onClick={() => setEditLangTab(lang)}
+                      className={`rounded-lg px-3 py-1 font-mono text-xs font-semibold transition ${
+                        editLangTab === lang
+                          ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                          : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      {lang === "tr" ? "Türkçe (TR)" : "English (EN)"}
+                    </button>
+                  ))}
+                </div>
+
+                <label className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
+                  <span>{locale === "tr" ? "Zorluk Elo:" : "Difficulty Elo:"}</span>
+                  <input
+                    type="number"
+                    min={800}
+                    max={2200}
+                    step={25}
+                    value={editingItem.difficultyRating}
+                    onChange={(e) =>
+                      setEditingItem({
+                        ...editingItem,
+                        difficultyRating: Number(e.target.value),
+                      })
+                    }
+                    className="tabular-nums w-24 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] outline-none focus:ring-2 focus:ring-[#5E6AD2]/40"
+                  />
+                </label>
+              </div>
+
+              {/* Stem */}
+              <div className="space-y-1.5">
+                <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  {editLangTab === "tr" ? "Soru Metni (TR)" : "Question Stem (EN)"}
+                </label>
+                <textarea
+                  rows={3}
+                  value={editLangTab === "tr" ? editingItem.promptTr : editingItem.promptEn}
+                  onChange={(e) =>
+                    setEditingItem({
+                      ...editingItem,
+                      ...(editLangTab === "tr" ? { promptTr: e.target.value } : { promptEn: e.target.value }),
+                    })
+                  }
+                  className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--text-primary)] outline-none focus:ring-2 focus:ring-[#5E6AD2]/40"
+                />
+              </div>
+
+              {/* 4 Options + Canonical Selector */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    {editLangTab === "tr" ? "Şıklar (TR) — Doğru Cevabı Seç" : "Options (EN) — Select Correct Answer"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {[0, 1, 2, 3].map((idx) => {
+                    const currentOptions = editLangTab === "tr" ? editingItem.optionsTr : editingItem.optionsEn;
+                    const isCanonical = editingItem.correctOptionIndex === idx;
+                    return (
+                      <div
+                        key={idx}
+                        className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 transition ${
+                          isCanonical
+                            ? "border-emerald-400/80 bg-emerald-50/60 dark:border-emerald-500/50 dark:bg-emerald-950/30"
+                            : "border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)]"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="canonical-option"
+                          checked={isCanonical}
+                          onChange={() => setEditingItem({ ...editingItem, correctOptionIndex: idx })}
+                          aria-label={`Correct option ${OPTION_LETTERS[idx]}`}
+                          className="h-3.5 w-3.5 accent-emerald-600"
+                        />
+                        <span className="font-mono text-xs font-bold text-[var(--text-muted)]">
+                          {OPTION_LETTERS[idx]}
+                        </span>
+                        <input
+                          type="text"
+                          value={currentOptions[idx]}
+                          onChange={(e) => {
+                            const updated = [...currentOptions] as [string, string, string, string];
+                            updated[idx] = e.target.value;
+                            setEditingItem({
+                              ...editingItem,
+                              ...(editLangTab === "tr" ? { optionsTr: updated } : { optionsEn: updated }),
+                            });
+                          }}
+                          className="min-w-0 flex-1 bg-transparent text-xs font-medium text-[var(--text-primary)] outline-none"
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Explanation */}
+              <div className="space-y-1.5">
+                <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  {editLangTab === "tr" ? "Çözüm Açıklaması (TR)" : "Explanation (EN)"}
+                </label>
+                <textarea
+                  rows={2}
+                  value={editLangTab === "tr" ? editingItem.explanationTr : editingItem.explanationEn}
+                  onChange={(e) =>
+                    setEditingItem({
+                      ...editingItem,
+                      ...(editLangTab === "tr"
+                        ? { explanationTr: e.target.value }
+                        : { explanationEn: e.target.value }),
+                    })
+                  }
+                  className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] px-3.5 py-2 text-xs leading-relaxed text-[var(--text-primary)] outline-none focus:ring-2 focus:ring-[#5E6AD2]/40"
+                />
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] px-5 py-3.5">
+              <span className="font-mono text-[11px] text-[var(--text-muted)]">Esc</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={savingDraft}
+                  onClick={() => {
+                    setEditingItem(null);
+                    setModalError(null);
+                  }}
+                  className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
+                >
+                  {locale === "tr" ? "İptal" : "Cancel"}
+                </button>
+                <button
+                  type="button"
+                  disabled={savingDraft}
+                  onClick={() => void handleSaveDraft(false)}
+                  className="btn-tactile btn-cobalt px-4 py-2 text-xs"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {locale === "tr" ? "Değişiklikleri Kaydet" : "Save Changes"}
+                </button>
+                <button
+                  type="button"
+                  disabled={savingDraft}
+                  onClick={() => void handleSaveDraft(true)}
+                  className="btn-tactile btn-brilliant px-4 py-2 text-xs"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  {locale === "tr" ? "Kaydet & Yayınla" : "Save & Publish"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

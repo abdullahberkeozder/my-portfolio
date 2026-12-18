@@ -44,7 +44,7 @@ export const UI_TEXT: Record<Locale, Record<string, string>> = {
     reviewQueue: "İnsan Onayı (HITL) Bekleyen Sorular",
     approvePublish: "Onayla & Yayınla",
     rejectDraft: "Reddet",
-    editorRequired: "AI Stüdyosu için üst çubuktan Editör veya Admin demo rolüne geçin.",
+    editorRequired: "AI Stüdyosu için sol menüden Editör veya Admin demo rolüne geçin.",
     disclaimer:
       "Not: Elo ve bilişsel radar skorları kişisel gelişim ve pratik ölçümü içindir; klinik IQ testi değildir.",
   },
@@ -81,7 +81,7 @@ export const UI_TEXT: Record<Locale, Record<string, string>> = {
     reviewQueue: "Human-in-the-Loop (HITL) Review Queue",
     approvePublish: "Approve & Publish",
     rejectDraft: "Reject",
-    editorRequired: "Switch to Editor or Admin demo role in the top bar to access the AI Studio.",
+    editorRequired: "Switch to Editor or Admin demo role in the sidebar to access the AI Studio.",
     disclaimer:
       "Note: Elo and cognitive radar metrics are practice estimates for personal growth, not clinical IQ scores.",
   },

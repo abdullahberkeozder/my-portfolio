@@ -22,6 +22,27 @@ const HintRequestSchema = z.object({
   locale: LocaleSchema.default("tr"),
 });
 
+const UpdateDraftSchema = z.object({
+  difficultyRating: z.number().int().min(800).max(2200),
+  promptTr: z.string().trim().min(10),
+  promptEn: z.string().trim().min(10),
+  optionsTr: z.tuple([
+    z.string().trim().min(1),
+    z.string().trim().min(1),
+    z.string().trim().min(1),
+    z.string().trim().min(1),
+  ]),
+  optionsEn: z.tuple([
+    z.string().trim().min(1),
+    z.string().trim().min(1),
+    z.string().trim().min(1),
+    z.string().trim().min(1),
+  ]),
+  correctOptionIndex: z.number().int().min(0).max(3),
+  explanationTr: z.string().trim().min(10),
+  explanationEn: z.string().trim().min(10),
+});
+
 function hasValidWebhookSecret(req: Request): boolean {
   const secretHeader = req.header("x-n8n-secret") ?? req.header("authorization")?.replace(/^Bearer\s+/i, "");
   if (!secretHeader) return false;
@@ -220,6 +241,102 @@ agentRouter.get("/review-queue", authMiddleware, requireRole("editor", "admin"),
     next(err);
   }
 });
+
+/**
+ * PATCH /api/agent/questions/:id (Editor/Admin)
+ * Allows HITL editing of a pending_review or draft question's stems, options,
+ * canonical answer index, explanations, and Elo difficulty rating before publishing.
+ */
+agentRouter.patch(
+  "/questions/:id",
+  authMiddleware,
+  requireRole("editor", "admin"),
+  async (req, res, next) => {
+    try {
+      const idCheck = UuidSchema.safeParse(String(req.params.id));
+      if (!idCheck.success) {
+        res.status(400).json({ error: "Invalid question ID format (expected UUID)" });
+        return;
+      }
+
+      const parsed = UpdateDraftSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: "Invalid draft update payload", details: parsed.error.flatten() });
+        return;
+      }
+
+      const questionId = idCheck.data;
+      const body = parsed.data;
+      const db = getDb();
+
+      const outcome = await db.withTransaction(async (tx) => {
+        const qRes = await tx.query<{ status: string; active_version_id: string | null }>(
+          "SELECT status, active_version_id FROM questions WHERE id = $1",
+          [questionId]
+        );
+        if (qRes.rows.length === 0) {
+          return { errorStatus: 404, error: "Question not found" } as const;
+        }
+        const qRow = qRes.rows[0];
+        if (!["draft", "pending_review"].includes(qRow.status)) {
+          return {
+            errorStatus: 409,
+            error: `Cannot edit question in status '${qRow.status}'`,
+          } as const;
+        }
+        if (!qRow.active_version_id) {
+          return { errorStatus: 409, error: "Question has no active version to update" } as const;
+        }
+
+        await tx.query(
+          "UPDATE questions SET difficulty_rating = $1, updated_at = NOW() WHERE id = $2",
+          [body.difficultyRating, questionId]
+        );
+
+        await tx.query(
+          `UPDATE question_versions
+           SET prompt_tr = $1,
+               prompt_en = $2,
+               options_tr = $3::jsonb,
+               options_en = $4::jsonb,
+               correct_option_index = $5,
+               explanation_tr = $6,
+               explanation_en = $7
+           WHERE id = $8`,
+          [
+            body.promptTr,
+            body.promptEn,
+            JSON.stringify(body.optionsTr),
+            JSON.stringify(body.optionsEn),
+            body.correctOptionIndex,
+            body.explanationTr,
+            body.explanationEn,
+            qRow.active_version_id,
+          ]
+        );
+
+        return {
+          errorStatus: null,
+          questionId,
+          difficultyRating: body.difficultyRating,
+        } as const;
+      });
+
+      if (outcome.errorStatus) {
+        res.status(outcome.errorStatus).json({ error: outcome.error });
+        return;
+      }
+
+      res.json({
+        ok: true,
+        questionId: outcome.questionId,
+        difficultyRating: outcome.difficultyRating,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 /**
  * POST /api/agent/questions/:id/publish
