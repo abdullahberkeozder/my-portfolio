@@ -2,94 +2,235 @@
 
 # ZekaLab
 
-**AI-Powered Adaptive Cognitive Quiz, Live Mini-Tournament & Agentic Puzzle Studio**
+### Adaptive Cognitive Arena & Verified Agentic Puzzle Studio
+
+*Combining psychometrically calibrated reasoning games, a CQRS-lite hybrid **PostgreSQL 16 + Firebase** backend, a self-healing **LangGraph Blind Verifier** pipeline, and **n8n** Human-in-the-Loop automation.*
 
 ![React](https://img.shields.io/badge/React.js-19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-007ACC?style=for-the-badge&logo=typescript&logoColor=white)
-![Firebase](https://img.shields.io/badge/Firebase-Firestore%20%26%20Auth-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)
-![Node.js](https://img.shields.io/badge/Node.js-Express%20TS-339933?style=for-the-badge&logo=node.js&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=for-the-badge&logo=tailwind-css&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase-Auth_%26_Firestore-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)
+![Node.js](https://img.shields.io/badge/Node.js-Express_TS-339933?style=for-the-badge&logo=node.js&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-316192?style=for-the-badge&logo=postgresql&logoColor=white)
-![LangGraph](https://img.shields.io/badge/LangGraph-Blind%20Verifier-1D4ED8?style=for-the-badge)
-![n8n](https://img.shields.io/badge/n8n-HITL%20Workflows-EA4B71?style=for-the-badge&logo=n8n&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-Blind_Verifier-1D4ED8?style=for-the-badge)
+![n8n](https://img.shields.io/badge/n8n-HITL_Workflows-EA4B71?style=for-the-badge&logo=n8n&logoColor=white)
 
-*Part of [Abdullah Özder's Software Engineering Portfolio](../README.md) · Built for high-integrity cognitive assessment: Glicko-2 adaptive sessions, procedural 3×3 Raven's Matrices, real-time Firestore leaderboards, PostgreSQL window-function analytics, a self-healing LangGraph Blind Verifier pipeline, and n8n Human-in-the-Loop automation.*
+**[Overview](#-why-zekalab-exists) · [Product Showcase](#-product-showcase) · [Architecture](#-hybrid-architecture-cqrs-lite) · [AI Pipeline](#-langgraph-blind-verifier--n8n-automation) · [API](#-rest-api-reference) · [Benchmarks](#-measured-benchmarks--verification) · [Quick Start](#-quick-start)**
+
+*Part of [Abdullah Özder's Software Engineering Portfolio](../README.md)*
 
 </div>
 
 ---
 
-## Hybrid Architecture (CQRS-Lite: PostgreSQL + Firebase)
+## 🎯 Why ZekaLab Exists
 
-Why both **PostgreSQL** and **Firebase**?
-- **PostgreSQL 16 (System of Record):** Enforces ACID transactions, hidden answer keys (`question_versions.correct_option_index`), replay protection (`UNIQUE(session_id, question_version_id)`), and analytical SQL (`PERCENT_RANK`, `DENSE_RANK`, `PERCENTILE_CONT`).
-- **Firebase (Edge Auth & Real-Time Read Layer):** Provides JWT authentication and sub-second `onSnapshot` live leaderboard & session projections. Clients **never** write scores (`allow write: if false;` in `firebase/firestore.rules`); only the Node.js Admin SDK projects verified results post-commit.
+Most AI quiz demos fail on **two engineering fronts** as soon as they move beyond a prototype:
+
+| Failure Mode | What Typically Breaks | How ZekaLab Solves It |
+| :--- | :--- | :--- |
+| **Unreliable AI Puzzles** | Single-prompt LLM generators produce ambiguous stems, duplicate distractors, or wrong answer keys. | A stateful **`@langchain/langgraph`** graph where an independent **`verifierNode` is blind**—it solves the puzzle without seeing the answer key and routes back for critique-guided revision (`retry < 3`) before reaching an editor's **HITL ApprovalGate**. |
+| **Single-Database Trade-offs** | Firestore-only apps expose answer keys or lack SQL window functions and ACID integrity; Postgres-only apps require custom WebSocket presence/fan-out plumbing. | **CQRS-lite polyglot split:** **PostgreSQL 16** owns ACID writes, hidden answer keys, replay-proof logs, and `PERCENT_RANK` / `DENSE_RANK` analytics. **Firebase** owns JWT identity and read-only `onSnapshot` live projections (`allow write: if false;` for clients). |
+| **Client-Trusted Scoring** | Shipping `correctOption` to the browser or computing timers/scores client-side makes cheating trivial. | **Anti-spoiler payloads**, server-authoritative timers (`expires_at + 2s` grace), replay prevention (`UNIQUE(session_id, question_version_id)`), and sub-human speed anomaly flagging (`<400ms`). |
+
+---
+
+## 🖥️ Product Showcase
+
+ZekaLab is a **bilingual (`TR` / `EN`)**, **Light/Dark** workspace with a persistent desktop sidebar rail, mobile bottom navigation dock, and a **1-click Demo Role Switcher** (`Player` / `Editor` / `Admin`) so reviewers can test every workflow in under 10 seconds with zero signup.
+
+### The 4 Flagship Views
+
+| View | Role | Highlights & Design Craft |
+| :--- | :--- | :--- |
+| **Arena** *(Interactive Quiz Stage)* | `player` | Split editorial hero with live mini **3×3 Raven's Matrix** preview, 5 tactile category mastery cards, segmented pill progress bar, circular SVG countdown ring (`≤15s` amber, `≤8s` crimson), 3D bevel answer cards (`[1]–[4]`), **Socratic Hint** callouts, animated bottom result drawer, mid-quiz refresh recovery (`sessionStorage` + `GET /api/sessions/:id`), and offline pause banner. |
+| **Analytics** *(Cognitive Domain Mastery)* | `player` | Composite **Zeka Index (Elo)** hero ring, strongest vs. focus domain insight, 4 color-coded cognitive pillar cards (**Logic**, **Numeric**, **Verbal**, **Spatial**) driven by PostgreSQL `PERCENT_RANK` & `DENSE_RANK`, Recharts **4-Axis Cognitive Radar**, and chronological **Elo Progression AreaChart**. |
+| **Leaderboard** *(Live Standings)* | Public | **Top-3 Podium** (`2nd | 1st Gold Crown | 3rd`), instant player search, tier filter chips (**`GM`** / **`FM`** / **`CM`** / **`CL`**), monogram avatars with live indicator, accuracy bars, and `onSnapshot` live Firestore sync with automatic PostgreSQL fallback. |
+| **AI Studio** *(LangGraph & HITL Ops)* | `editor` / `admin` | 4-card telemetry strip (Validity Rate, Self-Healed Runs, Total Runs, Pending Queue), single-row generation command bar, dynamic **interactive StateGraph node diagram** (`START → generator → blind verifier → retry arc → calibrator`), proportional **latency waterfall trace timeline**, expandable **Raw JSON Trace** viewer, **HITL ApprovalGate** cards, and clickable run history table. |
+
+### Keyboard-First Navigation
+
+| Shortcut | Scope | Action |
+| :--- | :--- | :--- |
+| `Alt + 1` .. `Alt + 4` | Global | Jump instantly between Arena, Analytics, Leaderboard, and AI Studio |
+| `1` – `4` | Active Quiz | Select answer option A–D |
+| `H` | Active Quiz | Request progressive Socratic Hint (max 2 per question) |
+| `Enter` | Active Quiz | Submit selected answer / advance to next question or finish |
+
+---
+
+## 🏗️ Hybrid Architecture (CQRS-Lite)
 
 ```mermaid
 flowchart LR
-    UI["React.js + TypeScript\n(Vite, Tailwind v4, Recharts)"]
+    UI["React.js 19 + TypeScript\n(Vite, Tailwind v4, TanStack Query, Recharts)"]
+    Auth["Firebase Auth\n(JWT Verification)"]
     FS["Cloud Firestore\n(Read-Only onSnapshot\nLeaderboards & Live Sessions)"]
-    API["Node.js + Express API\n(Anti-Cheat, Glicko-2, RBAC)"]
-    PG["PostgreSQL 16\n(ACID Record & Window SQL)"]
+    API["Node.js + Express API\n(RBAC, Anti-Cheat, Glicko-2)"]
+    PG["PostgreSQL 16\n(System of Record:\nACID TX & Window SQL)"]
     LG["LangGraph StateGraph\n(Generator -> Blind Verifier\n-> Calibrator & Socratic Hint)"]
     N8N["n8n Workflows\n(HITL Publish & Weekly Digest)"]
 
+    UI -->|Login| Auth
     UI -->|Live Subscribe| FS
     UI -->|REST + JWT / Demo Role| API
-    API -->|ACID TX & SQL Analytics| PG
+    API -->|ACID Write & Analytics| PG
     API -->|Admin SDK Projection| FS
     API -->|Invoke Graph| LG
     N8N -->|Signed Webhook / Cron| API
 ```
 
+### Data Authority & Security Rules
+* **Write Path:** `Client → Express API → PostgreSQL Transaction → Post-Commit Firebase Admin SDK Projection → Client onSnapshot`
+* **Firestore Rules ([`firebase/firestore.rules`](./firebase/firestore.rules)):**
+  * `leaderboards/{period}/entries/{uid}` → `allow read: if true; allow write: if false;`
+  * `public_stats/{docId}` → `allow read: if true; allow write: if false;`
+  * `live_sessions/{sessionId}` → `allow read: if request.auth != null && request.auth.uid == resource.data.uid; allow write: if false;`
+  * Everything else → **deny-by-default**.
+
+### Adaptive Psychometrics & Procedural Puzzles
+* **Glicko-2 / IRT 3PL Rating Engine ([`rating.ts`](./apps/api/src/services/rating.ts)):** Adjusts expected solve probability with a 4-option guessing floor ($c = 0.25$), scales dynamic $K$-factor by Rating Deviation ($RD$), applies hint credit penalties (`-25%` Elo / `-30%` points), and decays $RD$ smoothly as evidence accumulates (floor `65`).
+* **Procedural 3×3 Raven's Matrices ([`ravenGenerator.ts`](./apps/api/src/services/ravenGenerator.ts)):** Seeded TypeScript generator implementing progression (`rotate_90_cw_and_inc_dots`) and `distribution_of_3` rules rendered as crisp bilingual SVG matrices.
+
 ---
 
-## LangGraph Blind Verifier & Self-Healing Pipeline
+## 🤖 LangGraph Blind Verifier & n8n Automation
 
-Single-prompt LLM quiz generation frequently produces ambiguous or unsolvable puzzles. ZekaLab runs a stateful `@langchain/langgraph` graph where **`verifierNode` is blind**—it receives *only* the puzzle stem and 4 options, solves from scratch, and routes back to `generatorNode` with critique if any ambiguity or mismatch is detected.
+### Multi-Node Self-Healing StateGraph ([`puzzleGraph.ts`](./apps/api/src/ai/puzzleGraph.ts))
 
 ```mermaid
 flowchart LR
     S((START)) --> G["generatorNode\n(Zod Structured TR/EN Puzzle)"]
     G --> V["verifierNode\n(Blind Independent Solver)"]
     V -->|"isValid == true"| C["calibratorNode\n(Elo & Quality Score)"]
-    V -->|"!isValid && retry < 3"| G
+    V -->|"!isValid && retry < 3\n(with critique)"| G
     V -->|"!isValid && retry >= 3"| R["rejectNode\n(Log Telemetry)"]
     C --> E((END))
     R --> E
 ```
 
-- **Socratic Hint Agent:** Progressive Level 1 (strategy nudge) and Level 2 (eliminates 1 wrong distractor), capped at 2 hints (`409` on Level 3), guarded by a deterministic EN/TR answer-leak filter (`enforceNoAnswerLeak`).
-- **n8n Workflows (`/n8n-workflows/`):**
-  - [`hitl-question-publishing.json`](./n8n-workflows/hitl-question-publishing.json): Webhook/Cron → LangGraph generation → `qualityScore >= 75` gate → Editor HITL approval → Publish to PostgreSQL & Firestore.
-  - [`weekly-cognitive-digest.json`](./n8n-workflows/weekly-cognitive-digest.json): Weekly Cron → Fetch standings → Personalized 3-drill digest in batches of 20.
+1. **`generatorNode`:** Produces a bilingual (`tr`/`en`) puzzle validated by Zod (`GeneratedPuzzleSchema`), accepting prior verifier critique on retries.
+2. **`verifierNode` (Blind):** Receives **only** `stem` and `options`—never `canonicalAnswerIndex` or `explanation`. Solves independently and flags ambiguity or answer mismatch.
+3. **Conditional Loop:** Routes back to `generatorNode` with critique if `!isValid && retryCount < 3`, otherwise proceeds to `calibratorNode` (assigns Elo & quality score) or `rejectNode`.
+4. **Provider & Cost Guardrails:** Supports `gemini-2.5-flash` or `gpt-4o-mini` with `15_000ms` timeout (`AbortSignal.timeout`), markdown JSON fence stripping, `recursionLimit: 10`, and zero-credit deterministic `AI_MODE=mock`.
+
+### Socratic Hint Agent ([`socraticHint.ts`](./apps/api/src/ai/socraticHint.ts))
+* **Level 1:** Strategy nudge identifying the cognitive invariant without referencing options.
+* **Level 2:** Eliminates **one** incorrect distractor while keeping ≥3 options open.
+* **Level 3+:** Hard-blocked with `409 Conflict` (server-persisted in `session_hints`).
+* **Answer-Leak Guardrail (`enforceNoAnswerLeak`):** Deterministic EN/TR regex + normalized answer overlap check prevents accidental leakage of the canonical option letter or text (e.g., `"Option B"`, `"Cevap B"`, `"B şıkkı"`, `"B seçeneği"`).
+
+### Exportable n8n Workflows ([`n8n-workflows/`](./n8n-workflows/))
+* **[`hitl-question-publishing.json`](./n8n-workflows/hitl-question-publishing.json):** Webhook or Daily Cron → `POST /api/agent/generate-question` (`X-N8N-Secret`) → `qualityScore >= 75` gate → `Wait` node for editor HITL approval → `POST /api/agent/questions/:id/publish` (PostgreSQL + Firestore `public_stats`).
+* **[`weekly-cognitive-digest.json`](./n8n-workflows/weekly-cognitive-digest.json):** Weekly Sunday 18:00 TRT Cron → Fetch standings → Build personalized 3-drill digest → `Split In Batches (20)`.
 
 ---
 
-## Measured Benchmarks & Quality Verification
+## 🗄️ Database Schema & Analytical SQL
 
-### 1. PostgreSQL 16 Window-Function Analytics (`npm run bench:sql`)
+Normalized **PostgreSQL 16** schema ([`001_init.sql`](./infra/postgres/001_init.sql)) with `DEFERRABLE` foreign keys, `CHECK (jsonb_array_length(...) = 4)`, partial indexes, and idempotent `schema_migrations` tracking:
+
+`users` · `questions` · `question_versions` *(hidden `correct_option_index`)* · `sessions` · `session_answers` *(`UNIQUE(session_id, question_version_id)`)* · `elo_history` · `session_hints` · `agent_generation_logs` · `schema_migrations`
+
+**Category Rank & Percentile Query** (powers the Analytics Cognitive Radar):
+```sql
+WITH latest_cat_elo AS (
+  SELECT DISTINCT ON (user_id, category) user_id, category, elo_after
+  FROM elo_history
+  ORDER BY user_id, category, recorded_at DESC
+)
+SELECT
+  user_id,
+  category,
+  elo_after,
+  DENSE_RANK() OVER (PARTITION BY category ORDER BY elo_after DESC) AS category_rank,
+  ROUND((PERCENT_RANK() OVER (PARTITION BY category ORDER BY elo_after ASC) * 100)::numeric, 1) AS percentile
+FROM latest_cat_elo
+WHERE user_id = $1;
+```
+
+---
+
+## 📡 REST API Reference
+
+| Method | Endpoint | Auth / Guard | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/health` | Public | Stack telemetry (`dbMode`, `firebaseMode`, `aiMode`, question/user counts) |
+| `GET` | `/api/public/leaderboard` | Public | SQL-aggregated Elo standings |
+| `GET` | `/api/me` | JWT / Demo Role | Active user profile & current Elo |
+| `GET` | `/api/admin/status` | `editor` / `admin` | RBAC verification probe |
+| `POST` | `/api/sessions/start` | JWT / Demo Role | Unseen-first adaptive question selection *(anti-spoiler payload)* |
+| `GET` | `/api/sessions/:id` | Owner + UUID | Mid-quiz browser refresh recovery with remaining server time |
+| `POST` | `/api/sessions/:id/answer` | Owner + UUID | Server timer (`+2s` grace), replay `409`, anomaly `<400ms`, grading |
+| `POST` | `/api/sessions/:id/finish` | Owner + UUID | Atomic TX Glicko-2 update, `elo_history`, cumulative Firestore projection |
+| `GET` | `/api/analytics/me` | JWT / Demo Role | `DISTINCT ON` + `DENSE_RANK` + `PERCENT_RANK` & Elo timeline |
+| `GET` | `/api/analytics/calibration` | `editor` / `admin` | Empirical difficulty audit via `PERCENTILE_CONT(0.5)` |
+| `GET` | `/api/analytics/raven-preview` | Public | Seeded procedural 3×3 Raven's Matrix generator |
+| `POST` | `/api/agent/generate-question` | `editor`/`admin` or `X-N8N-Secret` | Invokes LangGraph Blind Verifier graph & queues `pending_review` |
+| `GET` | `/api/agent/runs` | `editor` / `admin` | Run history, validity rate & self-healed telemetry |
+| `GET` | `/api/agent/review-queue` | `editor` / `admin` | Pending HITL drafts with verifier reasoning & trace spans |
+| `POST` | `/api/agent/questions/:id/publish` | `editor`/`admin` or `X-N8N-Secret` | Publishes draft + syncs Firestore `public_stats/summary` |
+| `POST` | `/api/agent/questions/:id/reject` | `editor` / `admin` | Archives draft & updates generation log status |
+| `POST` | `/api/agent/sessions/:id/hint` | Owner + UUID | Progressive Socratic Hint (`L1`/`L2`, `409` on `L3+`, leak-guarded) |
+
+---
+
+## 📊 Measured Benchmarks & Verification
+
+### 1. PostgreSQL 16 Composite-Index Benchmark (`npm run bench:sql`)
 Measured on **20,000 synthetic `elo_history` rows** executing `DISTINCT ON + DENSE_RANK() + PERCENT_RANK()`:
 
-| Query Configuration | Median Latency | Speedup |
+| Configuration | Median Latency | Speedup |
 | :--- | :---: | :---: |
-| Baseline (without composite index) | `3.91 ms` | `1.00x` |
-| **With `idx_elo_user_cat_time (user_id, category, recorded_at DESC)`** | **`1.04 ms`** | **`3.76x`** |
+| Baseline (no composite index) | `3.91 ms` | `1.00×` |
+| **With `idx_elo_user_cat_time (user_id, category, recorded_at DESC)`** | **`1.04 ms`** | **`3.76×`** |
 
-### 2. Frontend Bundle Splitting (`vite build`)
-Route-based `React.lazy` splitting isolates Recharts & Firebase so the initial Arena & Studio chunks remain lightweight:
-- `ArenaView`: **5.20 kB gzip** · `StudioView`: **2.77 kB gzip** · CSS: **6.38 kB gzip**
+### 2. Frontend Production Bundle (`npm run build`, Vite 6.4)
+Route-based `React.lazy` splitting isolates Recharts & Firebase so the Arena & AI Studio chunks stay fast:
 
-### 3. Automated Test Suites
-- **Vitest + Supertest (`npm run test:api`):** **15/15 passing** — covers PostgreSQL 16 migrations/transactions, RBAC `403`, anti-spoiler assertions, replay `409`, anomaly flagging `<400ms`, session refresh recovery, Glicko-2 Elo updates, `PERCENT_RANK`/`DENSE_RANK` SQL, LangGraph Blind Verifier retry loop, Socratic Hint leak guardrails, and n8n JSON validation.
-- **Firestore Security Rules:** [`firebase/firestore.rules.test.ts`](./firebase/firestore.rules.test.ts) (`@firebase/rules-unit-testing`).
-- **Playwright E2E:** [`tests/e2e/zekalab.spec.ts`](./tests/e2e/zekalab.spec.ts) (keyboard-first quiz `1–4 / H / Enter`, anti-spoiler network intercept, Analytics Radar, AI Studio HITL).
-- **k6 Load Test:** [`benchmarks/k6-session-load.js`](./benchmarks/k6-session-load.js) (`p(95) < 60ms` threshold across 100 VUs).
+| Chunk | Raw | Gzip |
+| :--- | :---: | :---: |
+| `ArenaView` | `29.05 kB` | **`8.06 kB`** |
+| `StudioView` | `34.10 kB` | **`8.11 kB`** |
+| `index.css` *(Tailwind v4 + tokens)* | `96.30 kB` | **`14.83 kB`** |
+| `index.js` *(App shell + Query)* | `289.72 kB` | **`89.85 kB`** |
+| `LeaderboardView` *(includes Firebase SDK)* | `358.52 kB` | **`90.49 kB`** |
+| `AnalyticsView` *(includes Recharts)* | `454.70 kB` | **`120.88 kB`** |
+
+### 3. Automated Quality Suites & CI
+* **Vitest + Supertest (`npm run test:api`):** **15/15 passing** across 3 suites (`app.test.ts`, `phase2.test.ts`, `phase3.test.ts`) — covers migrations/rollbacks, RBAC `403`, JSON `404`, anti-spoiler checks, replay `409`, anomaly flagging `<400ms`, session refresh recovery, Glicko-2 updates, SQL window functions, LangGraph self-heal retry traces, EN/TR Socratic leak guardrails, and n8n JSON schema checks.
+* **TypeScript (`npm run typecheck`):** **0 errors** across `@zekalab/shared`, `@zekalab/api`, and `@zekalab/web`.
+* **Firestore Security Rules (`npm run test:rules`):** [`firebase/firestore.rules.test.ts`](./firebase/firestore.rules.test.ts) using `@firebase/rules-unit-testing`.
+* **Playwright E2E (`npm run test:e2e`):** [`tests/e2e/zekalab.spec.ts`](./tests/e2e/zekalab.spec.ts) verifying keyboard-first play (`H / 1 / Enter`), anti-spoiler network interception, Analytics `PERCENT_RANK`, Leaderboard table, and AI Studio HITL flow.
+* **k6 Load Test:** [`benchmarks/k6-session-load.js`](./benchmarks/k6-session-load.js) (`100 VUs`, `p(95) < 60ms` threshold).
+* **GitHub Actions CI:** [`zekalab-ci.yml`](../.github/workflows/zekalab-ci.yml) runs `build`, `test:api`, and `bench:sql` on changes under `zekalab/**`.
 
 ---
 
-## Quick Start (Zero-Docker Local Mode — Runs in 10 Seconds)
+## 📁 Repository Structure
 
-When `DATABASE_URL` is empty, the API automatically boots a real embedded **PostgreSQL 16** engine (`PGlite`), runs migrations + 12 bilingual TR/EN cognitive puzzles, and enables `AI_MODE=mock` so you can test the entire Player → Editor → Admin loop with zero API keys or Docker setup.
+```text
+zekalab/
+├── apps/
+│   ├── api/                  # Express + TS API, PGlite/Postgres client, Firebase Admin, Glicko-2, Raven, LangGraph
+│   └── web/                  # React 19 + Vite + Tailwind v4 + TanStack Query + Recharts + Firebase Web SDK
+├── packages/
+│   └── shared/               # Zod schemas & shared TypeScript contracts (@zekalab/shared)
+├── firebase/                 # firebase.json, firestore.rules, firestore.indexes.json, rules unit tests
+├── infra/postgres/           # 001_init.sql (schema & constraints), 002_seed.sql (12 TR/EN puzzles & demos)
+├── n8n-workflows/            # Exportable HITL publishing & weekly cognitive digest JSON workflows
+├── benchmarks/               # k6 load test script
+├── tests/e2e/                # Playwright end-to-end suite
+├── docker-compose.yml        # PostgreSQL 16 + n8n local stack
+└── playwright.config.ts
+```
+
+---
+
+## 🚀 Quick Start
+
+### Option 1 — Zero-Docker Local Mode (Runs in 10 Seconds)
+When `DATABASE_URL` is empty, the API boots an embedded **PostgreSQL 16** engine (`PGlite`), applies migrations, seeds 12 bilingual puzzles + 6 demo accounts + sample LangGraph traces, and runs `AI_MODE=mock` with zero external keys.
 
 ```bash
 cd zekalab
@@ -105,13 +246,45 @@ npm run dev:api
 npm run dev:web
 ```
 
-### Full Docker + Firebase Emulator Mode (Optional)
+### Option 2 — Full Docker + Firebase Emulator Stack
 ```bash
 cp .env.example .env
 docker compose up -d          # Starts PostgreSQL 16 (:5432) + n8n (:5678)
 npx firebase emulators:start  # Starts Auth (:9099) + Firestore (:8080)
 ```
 
+### Key Environment Variables (`.env.example`)
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `DATABASE_URL` | *(empty)* | PostgreSQL connection string; leave empty for embedded PGlite |
+| `ENABLE_DEMO_AUTH` | `true` *(non-prod)* | Enables `X-Demo-Role` header for 1-click demos; **disabled by default in production** |
+| `FIREBASE_PROJECT_ID` | `zekalab-demo` | Switches between local projection mirror and live Firestore Admin SDK |
+| `AI_MODE` | `mock` | `mock` (zero-credit deterministic graph) or `live` (real LLM calls) |
+| `LLM_PROVIDER` | `gemini` | `gemini` (`gemini-2.5-flash`) or `openai` (`gpt-4o-mini`) |
+| `N8N_WEBHOOK_SECRET` | *(dev secret)* | Verified via `crypto.timingSafeEqual` on webhook endpoints |
+
 ---
 
-> *Disclaimer: ZekaLab Elo and cognitive radar metrics are practice estimates designed for personal growth and engineering demonstration, not clinical IQ measurements.*
+## 🔒 Security, Limitations & Roadmap
+
+**Built-in Safeguards**
+* Timing-safe webhook authentication (`crypto.timingSafeEqual`), strict Zod UUID & body validation (`400` instead of `500`), Helmet security headers, `X-Request-ID` tracing, graceful `SIGINT`/`SIGTERM` shutdown, and production-gated demo auth (`401` when disabled).
+
+**Honest Scope Boundaries**
+* The repository includes runnable `firestore.rules.test.ts`, `zekalab.spec.ts`, and `k6-session-load.js` definitions; emulator, browser, and 100-VU load numbers should be captured against the target deployment environment before citing production SLAs.
+* Seeded demo data uses 12 curated bilingual puzzles plus on-demand procedural Raven matrices and LangGraph-generated drafts.
+* **Roadmap:** Head-to-head real-time duels, teacher/classroom cohorts, live Redis/WebSocket presence counters, and full automated `playwright` + `firebase emulators:exec` CI matrix.
+
+---
+
+> *Disclaimer: ZekaLab Elo and cognitive radar metrics are practice estimates built for personal development and software engineering demonstration, not clinical IQ assessments.*
+
+## License & Contact
+
+Released under the [MIT License](./LICENSE).
+
+- **Author:** Abdullah Özder
+- **GitHub:** [github.com/abdullahberkeozder](https://github.com/abdullahberkeozder)
+- **LinkedIn:** [linkedin.com/in/abdullah-ozder](https://www.linkedin.com/in/abdullah-ozder/)
+- **Email:** abdullahberkeozder@gmail.com
