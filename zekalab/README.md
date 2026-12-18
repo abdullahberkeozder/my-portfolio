@@ -43,20 +43,26 @@ ZekaLab is a **bilingual (`TR` / `EN`)**, **Light/Dark** workspace with a persis
 
 | View | Role | Highlights & Design Craft |
 | :--- | :--- | :--- |
-| **Arena** *(Interactive Quiz Stage)* | `player` | Split editorial hero with symmetric **2×2 pillar grid** + full-width Adaptive bar and live mini **3×3 Raven's Matrix** preview, **direct-manipulation Raven hover ghost preview**, segmented pill progress bar, circular SVG countdown ring (`≤15s` amber, `≤8s` crimson), zero-reflow shadow-driven 3D answer cards (`[1]–[4]`), **Socratic Hint** callouts, **Web Audio procedural synth** (with streak pitch-escalation), HiDPI **Canvas confetti**, mid-quiz refresh recovery (`sessionStorage` + `GET /api/sessions/:id`), and offline pause banner. |
-| **Analytics** *(Cognitive Domain Mastery)* | `player` | Composite **Zeka Index (Elo)** hero ring, strongest vs. focus domain insight, 4 color-coded cognitive pillar cards (**Logic**, **Numeric**, **Verbal**, **Spatial**) driven by PostgreSQL `PERCENT_RANK` & `DENSE_RANK`, Recharts **4-Axis Cognitive Radar**, pre-attentive semantic-colored **Elo Progression AreaChart**, and **shimmer skeleton loaders**. |
+| **Arena** *(Interactive Quiz Stage)* | `player` | **Daily Quests & Active Streak Strip** (`5 Soru`, `3× Seri`, `1 Uzamsal/Raven`), split editorial hero with symmetric **2×2 pillar grid** + full-width Adaptive bar, interactive preview switcher (**`Raven 3×3`** \| **`Ordering Lab`** drag-and-drop & keyboard constraint solver), **direct-manipulation Raven hover ghost preview**, segmented pill progress bar, circular SVG countdown ring (`≤15s` amber, `≤8s` crimson), zero-reflow shadow-driven 3D answer cards (`[1]–[4]`), **Socratic Hint** callouts, **Web Audio procedural synth**, HiDPI **Canvas confetti**, and **Session Review Adaptive Difficulty & Elo Curve** (`ComposedChart`). |
+| **Analytics** *(Cognitive Domain Mastery)* | `player` | Composite **Zeka Index (Elo)** hero ring, **28-Day Cognitive Activity Heatmap** (PostgreSQL `generate_series` + Gaps-and-Islands streak CTE with interactive hover/focus details), strongest vs. focus domain insight, 4 color-coded cognitive pillar cards (**Logic**, **Numeric**, **Verbal**, **Spatial**) driven by PostgreSQL `PERCENT_RANK` & `DENSE_RANK`, Recharts **4-Axis Cognitive Radar**, pre-attentive semantic-colored **Elo Progression AreaChart**, and **shimmer skeleton loaders**. |
 | **Leaderboard** *(Live Standings)* | Public | **Top-3 Podium** (`2nd | 1st Gold Crown | 3rd`) seeded with realistic session/accuracy telemetry, instant player search, tier filter chips (**`GM`** / **`FM`** / **`CM`** / **`CL`**), monogram avatars with live indicator, accuracy bars, **shimmer skeleton rows**, and `onSnapshot` live Firestore sync with automatic PostgreSQL fallback. |
 | **AI Studio** *(LangGraph & HITL Ops)* | `editor` / `admin` | 4-card telemetry strip (Validity Rate, Self-Healed Runs, Total Runs, Pending Queue), single-row generation command bar with context-matched flat **Linear primary CTA**, dynamic **interactive StateGraph node diagram**, proportional **latency waterfall trace timeline**, expandable **Raw JSON Trace** viewer, **HITL ApprovalGate** cards with an accessible **TR/EN Draft Editor Modal** (focus trap, validation, `PATCH /api/agent/questions/:id`), and Linear-style **stacked toast notifications**. |
 
 ### Visual Gallery
 
-#### Arena — Split Hero & Live 3×3 Raven Preview
+#### Arena — Daily Quests Strip, Split Hero & Live 3×3 Raven Preview
 ![ZekaLab Arena Hero](./docs/screenshots/arena-hero-light.png)
+
+#### Interactive Ordering Lab — Drag-and-Drop & Keyboard Constraint Solver
+![ZekaLab Ordering Lab](./docs/screenshots/ordering-lab-light.png)
 
 #### Active Quiz Stage — Socratic Hint & Tactile Result Drawer
 ![ZekaLab Active Quiz Stage](./docs/screenshots/arena-quiz-active.png)
 
-#### Cognitive Analytics — Zeka Index, SQL Percentiles & Radar
+#### Session Review — Adaptive Difficulty & Glicko-2 Elo Trajectory
+![ZekaLab Session Review Curve](./docs/screenshots/session-review-light.png)
+
+#### Cognitive Analytics — Zeka Index, 28-Day Heatmap, SQL Percentiles & Radar
 ![ZekaLab Analytics Radar](./docs/screenshots/analytics-radar-light.png)
 
 #### Live Leaderboard — Top-3 Podium & Tier Filtering
