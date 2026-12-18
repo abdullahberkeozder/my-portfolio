@@ -43,10 +43,10 @@ ZekaLab is a **bilingual (`TR` / `EN`)**, **Light/Dark** workspace with a persis
 
 | View | Role | Highlights & Design Craft |
 | :--- | :--- | :--- |
-| **Arena** *(Interactive Quiz Stage)* | `player` | Split editorial hero with live mini **3×3 Raven's Matrix** preview, 5 tactile category mastery cards, segmented pill progress bar, circular SVG countdown ring (`≤15s` amber, `≤8s` crimson), 3D bevel answer cards (`[1]–[4]`), **Socratic Hint** callouts, animated bottom result drawer, mid-quiz refresh recovery (`sessionStorage` + `GET /api/sessions/:id`), and offline pause banner. |
-| **Analytics** *(Cognitive Domain Mastery)* | `player` | Composite **Zeka Index (Elo)** hero ring, strongest vs. focus domain insight, 4 color-coded cognitive pillar cards (**Logic**, **Numeric**, **Verbal**, **Spatial**) driven by PostgreSQL `PERCENT_RANK` & `DENSE_RANK`, Recharts **4-Axis Cognitive Radar**, and chronological **Elo Progression AreaChart**. |
-| **Leaderboard** *(Live Standings)* | Public | **Top-3 Podium** (`2nd | 1st Gold Crown | 3rd`), instant player search, tier filter chips (**`GM`** / **`FM`** / **`CM`** / **`CL`**), monogram avatars with live indicator, accuracy bars, and `onSnapshot` live Firestore sync with automatic PostgreSQL fallback. |
-| **AI Studio** *(LangGraph & HITL Ops)* | `editor` / `admin` | 4-card telemetry strip (Validity Rate, Self-Healed Runs, Total Runs, Pending Queue), single-row generation command bar, dynamic **interactive StateGraph node diagram** (`START → generator → blind verifier → retry arc → calibrator`), proportional **latency waterfall trace timeline**, expandable **Raw JSON Trace** viewer, **HITL ApprovalGate** cards with an accessible **TR/EN Draft Editor Modal** (`PATCH /api/agent/questions/:id`), and clickable run history table. |
+| **Arena** *(Interactive Quiz Stage)* | `player` | Split editorial hero with symmetric **2×2 pillar grid** + full-width Adaptive bar and live mini **3×3 Raven's Matrix** preview, **direct-manipulation Raven hover ghost preview**, segmented pill progress bar, circular SVG countdown ring (`≤15s` amber, `≤8s` crimson), zero-reflow shadow-driven 3D answer cards (`[1]–[4]`), **Socratic Hint** callouts, **Web Audio procedural synth** (with streak pitch-escalation), HiDPI **Canvas confetti**, mid-quiz refresh recovery (`sessionStorage` + `GET /api/sessions/:id`), and offline pause banner. |
+| **Analytics** *(Cognitive Domain Mastery)* | `player` | Composite **Zeka Index (Elo)** hero ring, strongest vs. focus domain insight, 4 color-coded cognitive pillar cards (**Logic**, **Numeric**, **Verbal**, **Spatial**) driven by PostgreSQL `PERCENT_RANK` & `DENSE_RANK`, Recharts **4-Axis Cognitive Radar**, pre-attentive semantic-colored **Elo Progression AreaChart**, and **shimmer skeleton loaders**. |
+| **Leaderboard** *(Live Standings)* | Public | **Top-3 Podium** (`2nd | 1st Gold Crown | 3rd`) seeded with realistic session/accuracy telemetry, instant player search, tier filter chips (**`GM`** / **`FM`** / **`CM`** / **`CL`**), monogram avatars with live indicator, accuracy bars, **shimmer skeleton rows**, and `onSnapshot` live Firestore sync with automatic PostgreSQL fallback. |
+| **AI Studio** *(LangGraph & HITL Ops)* | `editor` / `admin` | 4-card telemetry strip (Validity Rate, Self-Healed Runs, Total Runs, Pending Queue), single-row generation command bar with context-matched flat **Linear primary CTA**, dynamic **interactive StateGraph node diagram**, proportional **latency waterfall trace timeline**, expandable **Raw JSON Trace** viewer, **HITL ApprovalGate** cards with an accessible **TR/EN Draft Editor Modal** (focus trap, validation, `PATCH /api/agent/questions/:id`), and Linear-style **stacked toast notifications**. |
 
 ### Visual Gallery
 
@@ -65,14 +65,19 @@ ZekaLab is a **bilingual (`TR` / `EN`)**, **Light/Dark** workspace with a persis
 #### AI Studio (Dark Mode) — LangGraph StateGraph & Waterfall Trace
 ![ZekaLab AI Studio Dark Mode](./docs/screenshots/studio-langgraph-dark.png)
 
-### Keyboard-First Navigation
+#### Command Palette (Dark Mode) — Raycast-Grade Keyboard Navigation & Toasts
+![ZekaLab Command Palette Dark Mode](./docs/screenshots/command-palette-dark.png)
+
+### Keyboard-First Navigation & Accessibility
 
 | Shortcut | Scope | Action |
 | :--- | :--- | :--- |
-| `Alt + 1` .. `Alt + 4` | Global | Jump instantly between Arena, Analytics, Leaderboard, and AI Studio |
-| `1` – `4` | Active Quiz | Select answer option A–D |
+| `Ctrl + K` / `⌘ + K` | Global | Open Raycast-grade **Command Palette** (`combobox` / `listbox`, arrow `scrollIntoView`, fuzzy search) |
+| `Alt + 1` .. `Alt + 4` | Global | Jump instantly between Arena, Analytics, Leaderboard, and AI Studio (isolated behind open modals) |
+| `1` – `4` | Active Quiz | Select answer option A–D (with live Raven matrix ghost preview on hover/focus) |
 | `H` | Active Quiz | Request progressive Socratic Hint (max 2 per question) |
 | `Enter` | Active Quiz | Submit selected answer / advance to next question or finish |
+| `Esc` | Modals | Dismiss Command Palette or HITL Draft Editor with focus restoration |
 
 ---
 
