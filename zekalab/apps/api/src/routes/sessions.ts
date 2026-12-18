@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { CognitiveCategorySchema, type PublicQuestionPayload } from "@zekalab/shared";
+import { CognitiveCategorySchema, type PublicQuestionPayload, type SessionQuestionReviewItem } from "@zekalab/shared";
 import { getDb } from "../db/client.js";
 import { firebaseProjection } from "../firebase/admin.js";
 import { authMiddleware } from "../middleware/auth.js";
@@ -482,13 +482,14 @@ sessionsRouter.post("/:id/finish", authMiddleware, async (req, res, next) => {
       const eloBefore = runningElo;
 
       const answers = await tx.query<{
+        question_version_id: string;
         category: "logic" | "numeric" | "verbal" | "spatial";
         difficulty_rating: number;
         is_correct: boolean;
         response_ms: number;
         hints_used: number;
       }>(
-        `SELECT q.category, q.difficulty_rating, sa.is_correct, sa.response_ms, sa.hints_used
+        `SELECT sa.question_version_id, q.category, q.difficulty_rating, sa.is_correct, sa.response_ms, sa.hints_used
          FROM session_answers sa
          JOIN question_versions qv ON qv.id = sa.question_version_id
          JOIN questions q ON q.id = qv.question_id
@@ -498,8 +499,10 @@ sessionsRouter.post("/:id/finish", authMiddleware, async (req, res, next) => {
       );
 
       const categoryDeltas = new Map<string, { before: number; after: number; correct: number; total: number }>();
+      const questionReview: SessionQuestionReviewItem[] = [];
 
-      for (const ans of answers.rows) {
+      for (let i = 0; i < answers.rows.length; i++) {
+        const ans = answers.rows[i];
         const before = runningElo;
         const update = computeGlickoEloUpdate({
           userElo: runningElo,
@@ -511,6 +514,19 @@ sessionsRouter.post("/:id/finish", authMiddleware, async (req, res, next) => {
         });
         runningElo = update.newElo;
         runningRd = update.newRd;
+
+        questionReview.push({
+          index: i + 1,
+          questionVersionId: ans.question_version_id,
+          category: ans.category,
+          difficultyRating: ans.difficulty_rating,
+          isCorrect: ans.is_correct,
+          responseMs: ans.response_ms,
+          hintsUsed: ans.hints_used,
+          eloBefore: before,
+          runningEloEstimate: runningElo,
+          eloDelta: runningElo - before,
+        });
 
         const existing = categoryDeltas.get(ans.category);
         if (!existing) {
@@ -591,6 +607,7 @@ sessionsRouter.post("/:id/finish", authMiddleware, async (req, res, next) => {
           total: s.total,
           eloDelta: s.after - s.before,
         })),
+        questionReview,
       } as const;
     });
 

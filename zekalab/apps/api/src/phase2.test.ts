@@ -79,6 +79,10 @@ describe("ZekaLab Phase 2 — Game Engine, Anti-Cheat, Glicko-2 & SQL Analytics"
     expect(finishRes.body.totalAnswered).toBe(4);
     expect(typeof finishRes.body.eloAfter).toBe("number");
     expect(finishRes.body.categoryBreakdown.length).toBeGreaterThanOrEqual(1);
+    expect(finishRes.body.questionReview).toHaveLength(4);
+    expect(finishRes.body.questionReview[0].index).toBe(1);
+    expect(typeof finishRes.body.questionReview[0].runningEloEstimate).toBe("number");
+    expect(typeof finishRes.body.questionReview[0].difficultyRating).toBe("number");
 
     // Finishing twice -> 409 Conflict
     const doubleFinish = await request(app)
@@ -91,6 +95,9 @@ describe("ZekaLab Phase 2 — Game Engine, Anti-Cheat, Glicko-2 & SQL Analytics"
     const res = await request(app).get("/api/analytics/me").set("X-Demo-Role", "player");
     expect(res.status).toBe(200);
     expect(res.body.categories).toHaveLength(4);
+    expect(res.body.activityHeatmap).toHaveLength(28);
+    expect(res.body.activeStreakDays).toBeGreaterThanOrEqual(5);
+    expect(res.body.dailyQuests).toHaveLength(3);
     for (const cat of res.body.categories) {
       expect(cat.categoryRank).toBeGreaterThanOrEqual(1);
       expect(cat.percentile).toBeGreaterThanOrEqual(0);

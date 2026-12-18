@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   BookOpen,
@@ -17,7 +18,14 @@ import {
   XCircle,
   type LucideIcon,
 } from "lucide-react";
-import type { CognitiveCategory, Locale, PublicQuestionPayload, UserRole } from "@zekalab/shared";
+import type {
+  CognitiveCategory,
+  Locale,
+  OrderingSlotsSpec,
+  PublicQuestionPayload,
+  SessionQuestionReviewItem,
+  UserRole,
+} from "@zekalab/shared";
 import { api } from "../lib/api";
 import { CATEGORY_META, UI_TEXT } from "../lib/i18n";
 import { playCelebrate, playClick, playCorrect, playHint, playWrong } from "../lib/sound";
@@ -25,6 +33,9 @@ import { parseRavenOptionCell, RavenMatrixSvg } from "../components/RavenMatrixS
 import { ConfettiBurst } from "../components/ConfettiBurst";
 import { EloTierBadge, ProgressRing } from "../components/UiPrimitives";
 import { useToast } from "../components/ToastProvider";
+import { DailyQuestsBar } from "../components/DailyQuestsBar";
+import { SessionReviewChart } from "../components/SessionReviewChart";
+import { InteractiveOrderingBoard } from "../components/InteractiveOrderingBoard";
 
 interface ArenaViewProps {
   role: UserRole;
@@ -54,6 +65,17 @@ const PREVIEW_RAVEN_SPEC: Record<string, unknown> = {
       { shape: "arrow", rot: 225, dots: 2, color: "#E11D48" },
       null,
     ],
+  ],
+};
+
+const PREVIEW_ORDERING_SPEC: OrderingSlotsSpec = {
+  type: "ordering_slots",
+  tokens: ["E", "F", "G", "H"],
+  initialOrder: ["F", "H", "E", "G"],
+  constraints: [
+    { kind: "fixed", token: "G", position: 1, labelTr: "G 1. sırada", labelEn: "G is 1st" },
+    { kind: "immediately_after", token: "H", target: "E", labelTr: "H, E'den hemen sonra", labelEn: "H right after E" },
+    { kind: "immediately_after", token: "F", target: "H", labelTr: "F, H'den hemen sonra", labelEn: "F right after H" },
   ],
 };
 
@@ -179,9 +201,16 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
   const t = UI_TEXT[locale];
   const { toast } = useToast();
   const [selectedCat, setSelectedCat] = useState<CognitiveCategory | "all">("all");
+  const [previewTab, setPreviewTab] = useState<"raven" | "ordering">("raven");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(typeof navigator !== "undefined" ? !navigator.onLine : false);
+
+  const analyticsQuery = useQuery({
+    queryKey: ["analytics", role],
+    queryFn: () => api.getMyAnalytics(role),
+    staleTime: 30_000,
+  });
 
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [questions, setQuestions] = useState<PublicQuestionPayload[]>([]);
@@ -211,6 +240,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
     eloBefore: number;
     eloAfter: number;
     eloDelta: number;
+    questionReview: SessionQuestionReviewItem[];
   } | null>(null);
 
   const questionStartRef = useRef<number>(Date.now());
@@ -547,6 +577,12 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
               </div>
             </div>
 
+            <SessionReviewChart
+              items={summary.questionReview ?? []}
+              eloBefore={summary.eloBefore}
+              locale={locale}
+            />
+
             <div className="mt-7 flex justify-center">
               <button
                 onClick={() => setSummary(null)}
@@ -566,6 +602,12 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
   if (!sessionId || !currentQuestion) {
     return (
       <div className="mx-auto max-w-[1040px]">
+        <DailyQuestsBar
+          quests={analyticsQuery.data?.dailyQuests ?? []}
+          streakDays={analyticsQuery.data?.activeStreakDays ?? 0}
+          locale={locale}
+          onSelectCategory={(cat) => setSelectedCat(cat)}
+        />
         <div className="surface-card overflow-hidden bg-white shadow-sm dark:bg-[#141517]">
           <div className="grid grid-cols-1 items-center gap-8 p-6 sm:p-9 lg:grid-cols-12 lg:gap-10">
             {/* Left Column: Editorial Hero + Tactile Category Cards + Primary CTA */}
@@ -701,18 +743,48 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
             <div className="lg:col-span-5">
               <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] p-4 shadow-sm sm:p-5">
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex h-2 w-2 rounded-full bg-[#29CC57] shadow-[0_0_0_3px_rgba(41,204,87,0.2)]" />
-                    <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                      {locale === "tr" ? "Canlı Önizleme" : "Live Preview"}
-                    </span>
+                  <div
+                    role="tablist"
+                    aria-label={locale === "tr" ? "Önizleme Laboratuvarı" : "Preview Lab"}
+                    className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={previewTab === "raven"}
+                      onClick={() => setPreviewTab("raven")}
+                      className={`rounded-lg px-2.5 py-1 font-mono text-[10px] font-bold transition ${
+                        previewTab === "raven"
+                          ? "bg-[#1D4ED8] text-white shadow-xs dark:bg-[#5E6AD2]"
+                          : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      Raven 3×3
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={previewTab === "ordering"}
+                      onClick={() => setPreviewTab("ordering")}
+                      className={`rounded-lg px-2.5 py-1 font-mono text-[10px] font-bold transition ${
+                        previewTab === "ordering"
+                          ? "bg-[#1D4ED8] text-white shadow-xs dark:bg-[#5E6AD2]"
+                          : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      Ordering Lab
+                    </button>
                   </div>
                   <span className="tabular-nums rounded-md border border-[var(--border-hairline)] bg-white px-2 py-0.5 text-[11px] font-bold text-[#1D4ED8] dark:bg-[#141517] dark:text-blue-400">
                     Elo 1420
                   </span>
                 </div>
 
-                <RavenMatrixSvg spec={PREVIEW_RAVEN_SPEC} compact />
+                {previewTab === "raven" ? (
+                  <RavenMatrixSvg spec={PREVIEW_RAVEN_SPEC} compact />
+                ) : (
+                  <InteractiveOrderingBoard spec={PREVIEW_ORDERING_SPEC} locale={locale} compact />
+                )}
 
                 <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
                   <p className="text-[11px] font-medium text-[var(--text-secondary)]">
@@ -816,7 +888,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
             {currentQuestion.prompt[locale]}
           </p>
 
-          {currentQuestion.visualSpec && (
+          {currentQuestion.visualSpec?.type === "raven_3x3" && (
             <RavenMatrixSvg
               spec={currentQuestion.visualSpec}
               previewCell={
@@ -832,6 +904,14 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
                       )
                     : null
               }
+            />
+          )}
+
+          {currentQuestion.visualSpec?.type === "ordering_slots" && (
+            <InteractiveOrderingBoard
+              key={currentQuestion.questionVersionId}
+              spec={currentQuestion.visualSpec as unknown as OrderingSlotsSpec}
+              locale={locale}
             />
           )}
 

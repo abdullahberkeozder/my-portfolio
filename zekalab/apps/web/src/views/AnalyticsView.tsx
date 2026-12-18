@@ -28,6 +28,7 @@ import { getCategoryColor, getEloTier } from "../lib/design";
 import { CATEGORY_META, UI_TEXT } from "../lib/i18n";
 import { EloTierBadge, ProgressRing } from "../components/UiPrimitives";
 import { SkeletonBlock } from "../components/Skeleton";
+import { ActivityHeatmap } from "../components/ActivityHeatmap";
 
 const PILLAR_ORDER: CognitiveCategory[] = ["logic", "numeric", "verbal", "spatial"];
 
@@ -402,6 +403,13 @@ export const AnalyticsView: React.FC<{ role: UserRole; locale: Locale }> = ({ ro
           </div>
         </div>
       </div>
+
+      {/* 28-Day Cognitive Activity Heatmap (Duolingo × GitHub) */}
+      <ActivityHeatmap
+        days={data.activityHeatmap ?? []}
+        streakDays={data.activeStreakDays ?? 0}
+        locale={locale}
+      />
 
       {/* 4 Cognitive Pillar Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

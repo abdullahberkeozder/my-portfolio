@@ -22,9 +22,22 @@ test.describe("ZekaLab Critical E2E Journey & Visual Capture", () => {
 
     await page.goto("/");
     await expect(page.getByText("ZekaLab").first()).toBeVisible();
+    await expect(page.getByLabel(/Günlük Görevler|Daily Quests/i)).toBeVisible();
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "arena-hero-light.png") });
+
+    // 1b. Switch Hero Preview tab to Ordering Lab, test click-to-swap, capture ordering-lab-light.png
+    await page.getByRole("tab", { name: "Ordering Lab" }).click();
+    await expect(page.getByText("ORDERING LAB", { exact: true })).toBeVisible();
+    // Initial order: [F, H, E, G] -> swap F (slot 1) with G (slot 4) => [G, H, E, F], then swap H (2) with E (3) => [G, E, H, F]
+    await page.getByRole("button", { name: /Tile F|F taşı/i }).click();
+    await page.getByRole("button", { name: /Tile G|G taşı/i }).click();
+    await page.getByRole("button", { name: /Tile H|H taşı/i }).click();
+    await page.getByRole("button", { name: /Tile E|E taşı/i }).click();
+    await expect(page.getByText(/Tüm kısıtlar sağlandı|All constraints satisfied/i)).toBeVisible();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "ordering-lab-light.png") });
 
     // 2. Start Adaptive Session
     await page.getByRole("button", { name: /Adaptif Oturumu Başlat|Start Adaptive Session/i }).click();
@@ -45,11 +58,13 @@ test.describe("ZekaLab Critical E2E Journey & Visual Capture", () => {
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "arena-quiz-active.png") });
 
-    // 4. Analytics Radar & Elo Progression
+    // 4. Analytics Radar, 28-Day Activity Heatmap & Elo Progression
     await page.getByRole("button", { name: /Analitik|Analytics/i }).click();
     await expect(page.getByText(/PERCENT_RANK/i).first()).toBeVisible();
+    await expect(page.getByLabel(/28 Günlük Aktivite Takvimi|28-Day Activity Heatmap/i)).toBeVisible();
+    await expect(page.getByText(/5\s*gün seri|5\s*day streak/i).first()).toBeVisible();
     await page.waitForTimeout(600);
-    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "analytics-radar-light.png") });
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "analytics-radar-light.png"), fullPage: true });
 
     // 5. Leaderboard Top-3 Podium & Table
     await page.getByRole("button", { name: /Liderlik|Leaderboard/i }).click();
@@ -120,5 +135,41 @@ test.describe("ZekaLab Critical E2E Journey & Visual Capture", () => {
 
     await expect(palette).toBeHidden();
     await expect(page.getByRole("table")).toBeVisible();
+  });
+
+  test("complete 3-question Logic drill and capture Session Review Adaptive Difficulty Curve", async ({
+    page,
+  }) => {
+    fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true });
+    await page.goto("/");
+    await expect(page.getByText("ZekaLab").first()).toBeVisible();
+
+    // Select Logic category drill (3 questions)
+    await page.getByRole("button", { name: /Mantık|Logic/i }).first().click();
+    await page.getByRole("button", { name: /Adaptif Oturumu Başlat|Start Adaptive Session/i }).click();
+    await expect(page.getByText("1 / 3")).toBeVisible();
+
+    // Answer Q1, Q2, Q3 using the known seeded options when present (creates a mixed green/red curve)
+    for (let qIdx = 0; qIdx < 3; qIdx++) {
+      await expect(page.getByText(`${qIdx + 1} / 3`)).toBeVisible();
+      const bodyText = await page.locator("main").innerText();
+      if (bodyText.includes("Tüm algoritmalar")) await page.keyboard.press("2");
+      else if (bodyText.includes("Üç kutudan")) await page.keyboard.press("1");
+      else if (bodyText.includes("Dört yarışmacı")) await page.keyboard.press("4");
+      else await page.keyboard.press(qIdx === 1 ? "2" : "1");
+      await page.keyboard.press("Enter");
+      if (qIdx < 2) {
+        await expect(page.getByRole("button", { name: /Sonraki Soru|Next Question/i })).toBeVisible();
+        await page.keyboard.press("Enter");
+      } else {
+        await expect(page.getByRole("button", { name: /Oturumu Bitir|Finish & Compute/i })).toBeVisible();
+        await page.keyboard.press("Enter");
+      }
+    }
+
+    // Verify Session Review Adaptive Difficulty & Elo Curve rendered
+    await expect(page.getByText(/Oturum İncelemesi|Session Review/i)).toBeVisible();
+    await page.waitForTimeout(650);
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "session-review-light.png"), fullPage: true });
   });
 });

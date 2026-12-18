@@ -81,6 +81,52 @@ export interface AgentTraceStep {
   attempt: number;
 }
 
+export interface DailyActivityDay {
+  date: string;
+  answers: number;
+  correct: number;
+  accuracyPct: number;
+  intensity: 0 | 1 | 2 | 3 | 4;
+}
+
+export interface DailyQuest {
+  id: "daily_answers" | "daily_combo" | "daily_spatial";
+  title: LocalizedText;
+  current: number;
+  target: number;
+  completed: boolean;
+  xpReward: number;
+}
+
+export interface SessionQuestionReviewItem {
+  index: number;
+  questionVersionId: string;
+  category: CognitiveCategory;
+  difficultyRating: number;
+  isCorrect: boolean;
+  responseMs: number;
+  hintsUsed: number;
+  eloBefore: number;
+  runningEloEstimate: number;
+  eloDelta: number;
+}
+
+export interface OrderingConstraint {
+  kind: "fixed" | "immediately_after" | "before" | "not_at";
+  token: string;
+  target?: string;
+  position?: number;
+  labelTr: string;
+  labelEn: string;
+}
+
+export interface OrderingSlotsSpec {
+  type: "ordering_slots";
+  tokens: string[];
+  initialOrder: string[];
+  constraints: OrderingConstraint[];
+}
+
 export const GeneratedPuzzleSchema = z.object({
   stemTr: z.string().min(15),
   stemEn: z.string().min(15),

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import type { DailyActivityDay, DailyQuest } from "@zekalab/shared";
 import { getDb } from "../db/client.js";
 import { authMiddleware, requireRole } from "../middleware/auth.js";
 import { generateProceduralRavenPuzzle } from "../services/ravenGenerator.js";
@@ -81,6 +82,126 @@ analyticsRouter.get("/me", authMiddleware, async (req, res, next) => {
       [user.id]
     );
 
+    const heatmapRows = await db.query<{
+      day: string;
+      answers: string;
+      correct: string;
+    }>(
+      `WITH days AS (
+         SELECT generate_series((CURRENT_DATE - 27)::timestamp, CURRENT_DATE::timestamp, INTERVAL '1 day')::date AS day
+       ),
+       daily AS (
+         SELECT
+           DATE(sa.answered_at) AS day,
+           COUNT(sa.id) AS answers,
+           COUNT(sa.id) FILTER (WHERE sa.is_correct) AS correct
+         FROM session_answers sa
+         JOIN sessions s ON s.id = sa.session_id
+         WHERE s.user_id = $1
+           AND DATE(sa.answered_at) >= CURRENT_DATE - 27
+         GROUP BY DATE(sa.answered_at)
+       )
+       SELECT
+         to_char(days.day, 'YYYY-MM-DD') AS day,
+         COALESCE(daily.answers, 0)::text AS answers,
+         COALESCE(daily.correct, 0)::text AS correct
+       FROM days
+       LEFT JOIN daily ON daily.day = days.day
+       ORDER BY days.day ASC`,
+      [user.id]
+    );
+
+    const activityHeatmap: DailyActivityDay[] = heatmapRows.rows.map((row) => {
+      const answers = Number(row.answers);
+      const correct = Number(row.correct);
+      const accuracyPct = answers > 0 ? Math.round((correct / answers) * 100) : 0;
+      const intensity: 0 | 1 | 2 | 3 | 4 =
+        answers === 0 ? 0 : answers <= 2 ? 1 : answers <= 4 ? 2 : answers <= 7 ? 3 : 4;
+      return {
+        date: row.day,
+        answers,
+        correct,
+        accuracyPct,
+        intensity,
+      };
+    });
+
+    const streakRows = await db.query<{ streak_days: string }>(
+      `WITH active_days AS (
+         SELECT DISTINCT DATE(sa.answered_at) AS day
+         FROM session_answers sa
+         JOIN sessions s ON s.id = sa.session_id
+         WHERE s.user_id = $1
+           AND DATE(sa.answered_at) <= CURRENT_DATE
+       ),
+       anchored AS (
+         SELECT
+           day,
+           (day + (ROW_NUMBER() OVER (ORDER BY day DESC))::int) AS grp
+         FROM active_days
+       ),
+       latest AS (
+         SELECT day, grp FROM anchored ORDER BY day DESC LIMIT 1
+       )
+       SELECT
+         CASE
+           WHEN EXISTS (SELECT 1 FROM latest WHERE day >= CURRENT_DATE - 1)
+           THEN (SELECT COUNT(*)::text FROM anchored WHERE grp = (SELECT grp FROM latest))
+           ELSE '0'
+         END AS streak_days`,
+      [user.id]
+    );
+    const activeStreakDays = Number(streakRows.rows[0]?.streak_days ?? 0);
+
+    const todayRows = await db.query<{
+      answers_today: string;
+      best_streak_today: string;
+      spatial_today: string;
+    }>(
+      `SELECT
+         COUNT(sa.id)::text AS answers_today,
+         COALESCE(MAX(s.max_streak), 0)::text AS best_streak_today,
+         COUNT(sa.id) FILTER (WHERE q.category = 'spatial')::text AS spatial_today
+       FROM session_answers sa
+       JOIN sessions s ON s.id = sa.session_id
+       JOIN question_versions qv ON qv.id = sa.question_version_id
+       JOIN questions q ON q.id = qv.question_id
+       WHERE s.user_id = $1
+         AND DATE(sa.answered_at) = CURRENT_DATE`,
+      [user.id]
+    );
+
+    const answersToday = Number(todayRows.rows[0]?.answers_today ?? 0);
+    const bestStreakToday = Number(todayRows.rows[0]?.best_streak_today ?? 0);
+    const spatialToday = Number(todayRows.rows[0]?.spatial_today ?? 0);
+
+    const dailyQuests: DailyQuest[] = [
+      {
+        id: "daily_answers",
+        title: { tr: "5 Soru Çöz", en: "Solve 5 Questions" },
+        current: Math.min(answersToday, 5),
+        target: 5,
+        completed: answersToday >= 5,
+        xpReward: 50,
+      },
+      {
+        id: "daily_combo",
+        title: { tr: "3× Seri Yakala", en: "Hit a 3× Streak" },
+        current: Math.min(bestStreakToday, 3),
+        target: 3,
+        completed: bestStreakToday >= 3,
+        xpReward: 40,
+      },
+      {
+        id: "daily_spatial",
+        title: { tr: "1 Uzamsal / Raven Çöz", en: "Complete 1 Spatial Drill" },
+        current: Math.min(spatialToday, 1),
+        target: 1,
+        completed: spatialToday >= 1,
+        xpReward: 35,
+      },
+    ];
+
     res.json({
       user: {
         id: user.id,
@@ -98,6 +219,9 @@ analyticsRouter.get("/me", authMiddleware, async (req, res, next) => {
         avgResponseMs: r.avg_response_ms !== null ? Number(r.avg_response_ms) : null,
       })),
       eloTimeline: eloTimeline.rows,
+      activeStreakDays,
+      activityHeatmap,
+      dailyQuests,
     });
   } catch (err) {
     next(err);

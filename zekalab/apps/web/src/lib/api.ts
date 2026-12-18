@@ -2,9 +2,12 @@ import type {
   AgentTraceStep,
   CategoryAnalytics,
   CognitiveCategory,
+  DailyActivityDay,
+  DailyQuest,
   LeaderboardEntry,
   Locale,
   PublicQuestionPayload,
+  SessionQuestionReviewItem,
   UserRole,
 } from "@zekalab/shared";
 
@@ -85,6 +88,7 @@ export const api = {
       eloDelta: number;
       ratingDeviation: number;
       categoryBreakdown: Array<{ category: string; correct: number; total: number; eloDelta: number }>;
+      questionReview: SessionQuestionReviewItem[];
     }>(`/api/sessions/${sessionId}/finish`, role, { method: "POST" }),
 
   requestHint: (role: UserRole, sessionId: string, questionVersionId: string, locale: Locale) =>
@@ -103,6 +107,9 @@ export const api = {
       user: { id: string; displayName: string; currentElo: number; role: UserRole };
       categories: CategoryAnalytics[];
       eloTimeline: Array<{ category: string; elo_after: number; delta: number; recorded_at: string }>;
+      activeStreakDays: number;
+      activityHeatmap: DailyActivityDay[];
+      dailyQuests: DailyQuest[];
     }>("/api/analytics/me", role),
 
   generatePuzzle: (role: UserRole, payload: { category: CognitiveCategory; targetDifficulty: number; simulateRetry: boolean }) =>
