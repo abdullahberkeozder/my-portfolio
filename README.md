@@ -28,8 +28,8 @@ ZekaLab is a cognitive assessment and mini-tournament platform built around a CQ
 
 - Server-enforced timed sessions (`+2s` grace), anti-spoiler payloads (answer keys and explanations never leave the server before submission), replay protection (`UNIQUE(session_id, question_version_id)`), anomaly flagging (`<400ms`), and mid-quiz browser refresh recovery.
 - Glicko-2 / psychometric rating engine with 4-option guessing adjustment (`c = 0.25`) plus procedural 3x3 Raven's Progressive Matrices rendered as SVG.
-- Stateful `@langchain/langgraph` puzzle authoring pipeline (`generatorNode -> blind verifierNode -> conditional retry (<3) -> calibratorNode`) paired with a Socratic Hint Agent (deterministic EN/TR answer-leak guardrails) and two exportable n8n workflows (`hitl-question-publishing.json`, `weekly-cognitive-digest.json`).
-- Measured PostgreSQL 16 composite-index benchmark (`idx_elo_user_cat_time` on 20,000 rows: `3.91 ms -> 1.04 ms`, `3.76x` speedup) and 15 passing Vitest/Supertest API, anti-cheat, SQL, and LangGraph tests.
+- Stateful `@langchain/langgraph` puzzle authoring pipeline (`generatorNode -> blind verifierNode -> conditional retry (<3) -> calibratorNode`) paired with a Socratic Hint Agent (deterministic EN/TR answer-leak guardrails), an accessible TR/EN HITL Draft Editor (`PATCH /api/agent/questions/:id`), and two exportable n8n workflows (`hitl-question-publishing.json`, `weekly-cognitive-digest.json`).
+- 4 redesigned bilingual (`TR`/`EN`) Light/Dark UI views (**Arena**, **Analytics**, **Leaderboard**, **AI Studio**) verified by Playwright E2E, a measured PostgreSQL 16 composite-index benchmark (`idx_elo_user_cat_time` on 20,000 rows: `3.91 ms -> 1.04 ms`, `3.76x` speedup), and 16 passing Vitest/Supertest API, anti-cheat, SQL, and LangGraph tests.
 
 [Project documentation and benchmarks](./zekalab/README.md) |
 [API source](./zekalab/apps/api/src/) |

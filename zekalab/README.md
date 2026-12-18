@@ -46,7 +46,24 @@ ZekaLab is a **bilingual (`TR` / `EN`)**, **Light/Dark** workspace with a persis
 | **Arena** *(Interactive Quiz Stage)* | `player` | Split editorial hero with live mini **3×3 Raven's Matrix** preview, 5 tactile category mastery cards, segmented pill progress bar, circular SVG countdown ring (`≤15s` amber, `≤8s` crimson), 3D bevel answer cards (`[1]–[4]`), **Socratic Hint** callouts, animated bottom result drawer, mid-quiz refresh recovery (`sessionStorage` + `GET /api/sessions/:id`), and offline pause banner. |
 | **Analytics** *(Cognitive Domain Mastery)* | `player` | Composite **Zeka Index (Elo)** hero ring, strongest vs. focus domain insight, 4 color-coded cognitive pillar cards (**Logic**, **Numeric**, **Verbal**, **Spatial**) driven by PostgreSQL `PERCENT_RANK` & `DENSE_RANK`, Recharts **4-Axis Cognitive Radar**, and chronological **Elo Progression AreaChart**. |
 | **Leaderboard** *(Live Standings)* | Public | **Top-3 Podium** (`2nd | 1st Gold Crown | 3rd`), instant player search, tier filter chips (**`GM`** / **`FM`** / **`CM`** / **`CL`**), monogram avatars with live indicator, accuracy bars, and `onSnapshot` live Firestore sync with automatic PostgreSQL fallback. |
-| **AI Studio** *(LangGraph & HITL Ops)* | `editor` / `admin` | 4-card telemetry strip (Validity Rate, Self-Healed Runs, Total Runs, Pending Queue), single-row generation command bar, dynamic **interactive StateGraph node diagram** (`START → generator → blind verifier → retry arc → calibrator`), proportional **latency waterfall trace timeline**, expandable **Raw JSON Trace** viewer, **HITL ApprovalGate** cards, and clickable run history table. |
+| **AI Studio** *(LangGraph & HITL Ops)* | `editor` / `admin` | 4-card telemetry strip (Validity Rate, Self-Healed Runs, Total Runs, Pending Queue), single-row generation command bar, dynamic **interactive StateGraph node diagram** (`START → generator → blind verifier → retry arc → calibrator`), proportional **latency waterfall trace timeline**, expandable **Raw JSON Trace** viewer, **HITL ApprovalGate** cards with an accessible **TR/EN Draft Editor Modal** (`PATCH /api/agent/questions/:id`), and clickable run history table. |
+
+### Visual Gallery
+
+#### Arena — Split Hero & Live 3×3 Raven Preview
+![ZekaLab Arena Hero](./docs/screenshots/arena-hero-light.png)
+
+#### Active Quiz Stage — Socratic Hint & Tactile Result Drawer
+![ZekaLab Active Quiz Stage](./docs/screenshots/arena-quiz-active.png)
+
+#### Cognitive Analytics — Zeka Index, SQL Percentiles & Radar
+![ZekaLab Analytics Radar](./docs/screenshots/analytics-radar-light.png)
+
+#### Live Leaderboard — Top-3 Podium & Tier Filtering
+![ZekaLab Live Leaderboard](./docs/screenshots/leaderboard-podium-light.png)
+
+#### AI Studio (Dark Mode) — LangGraph StateGraph & Waterfall Trace
+![ZekaLab AI Studio Dark Mode](./docs/screenshots/studio-langgraph-dark.png)
 
 ### Keyboard-First Navigation
 
@@ -169,6 +186,7 @@ WHERE user_id = $1;
 | `POST` | `/api/agent/generate-question` | `editor`/`admin` or `X-N8N-Secret` | Invokes LangGraph Blind Verifier graph & queues `pending_review` |
 | `GET` | `/api/agent/runs` | `editor` / `admin` | Run history, validity rate & self-healed telemetry |
 | `GET` | `/api/agent/review-queue` | `editor` / `admin` | Pending HITL drafts with verifier reasoning & trace spans |
+| `PATCH` | `/api/agent/questions/:id` | `editor` / `admin` | Edits `pending_review`/`draft` TR/EN stems, options, canonical index & Elo |
 | `POST` | `/api/agent/questions/:id/publish` | `editor`/`admin` or `X-N8N-Secret` | Publishes draft + syncs Firestore `public_stats/summary` |
 | `POST` | `/api/agent/questions/:id/reject` | `editor` / `admin` | Archives draft & updates generation log status |
 | `POST` | `/api/agent/sessions/:id/hint` | Owner + UUID | Progressive Socratic Hint (`L1`/`L2`, `409` on `L3+`, leak-guarded) |
@@ -191,17 +209,17 @@ Route-based `React.lazy` splitting isolates Recharts & Firebase so the Arena & A
 | Chunk | Raw | Gzip |
 | :--- | :---: | :---: |
 | `ArenaView` | `29.05 kB` | **`8.06 kB`** |
-| `StudioView` | `34.10 kB` | **`8.11 kB`** |
-| `index.css` *(Tailwind v4 + tokens)* | `96.30 kB` | **`14.83 kB`** |
-| `index.js` *(App shell + Query)* | `289.72 kB` | **`89.85 kB`** |
+| `StudioView` | `43.01 kB` | **`9.91 kB`** |
+| `index.css` *(Tailwind v4 + tokens)* | `98.69 kB` | **`15.08 kB`** |
+| `index.js` *(App shell + Query)* | `289.82 kB` | **`89.87 kB`** |
 | `LeaderboardView` *(includes Firebase SDK)* | `358.52 kB` | **`90.49 kB`** |
 | `AnalyticsView` *(includes Recharts)* | `454.70 kB` | **`120.88 kB`** |
 
 ### 3. Automated Quality Suites & CI
-* **Vitest + Supertest (`npm run test:api`):** **15/15 passing** across 3 suites (`app.test.ts`, `phase2.test.ts`, `phase3.test.ts`) — covers migrations/rollbacks, RBAC `403`, JSON `404`, anti-spoiler checks, replay `409`, anomaly flagging `<400ms`, session refresh recovery, Glicko-2 updates, SQL window functions, LangGraph self-heal retry traces, EN/TR Socratic leak guardrails, and n8n JSON schema checks.
+* **Vitest + Supertest (`npm run test:api`):** **16/16 passing** across 3 suites (`app.test.ts`, `phase2.test.ts`, `phase3.test.ts`) — covers migrations/rollbacks, RBAC `403`, JSON `404`, anti-spoiler checks, replay `409`, anomaly flagging `<400ms`, session refresh recovery, Glicko-2 updates, SQL window functions, LangGraph self-heal retry traces, HITL draft editing (`PATCH` `200`/`403`/`400`/`409`), EN/TR Socratic leak guardrails, and n8n JSON schema checks.
 * **TypeScript (`npm run typecheck`):** **0 errors** across `@zekalab/shared`, `@zekalab/api`, and `@zekalab/web`.
 * **Firestore Security Rules (`npm run test:rules`):** [`firebase/firestore.rules.test.ts`](./firebase/firestore.rules.test.ts) using `@firebase/rules-unit-testing`.
-* **Playwright E2E (`npm run test:e2e`):** [`tests/e2e/zekalab.spec.ts`](./tests/e2e/zekalab.spec.ts) verifying keyboard-first play (`H / 1 / Enter`), anti-spoiler network interception, Analytics `PERCENT_RANK`, Leaderboard table, and AI Studio HITL flow.
+* **Playwright E2E (`npm run test:e2e`):** [`tests/e2e/zekalab.spec.ts`](./tests/e2e/zekalab.spec.ts) — **1/1 passing (`15.3s`)** verifying keyboard-first play (`H / 1 / Enter`), anti-spoiler network interception, Analytics `PERCENT_RANK`, Leaderboard table, and AI Studio HITL Draft Editor Modal + publish flow while capturing the screenshots above.
 * **k6 Load Test:** [`benchmarks/k6-session-load.js`](./benchmarks/k6-session-load.js) (`100 VUs`, `p(95) < 60ms` threshold).
 * **GitHub Actions CI:** [`zekalab-ci.yml`](../.github/workflows/zekalab-ci.yml) runs `build`, `test:api`, and `bench:sql` on changes under `zekalab/**`.
 
