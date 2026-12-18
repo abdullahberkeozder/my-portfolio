@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+:root {
+  --bg-canvas: #F8F9FA;
+  --bg-surface: #FFFFFF;
+  --border-subtle: #E4E8EE;
+  --text-primary: #111827;
+  --text-muted: #5B6472;
+  --accent-primary: #1D4ED8;
+  --accent-warm: #D97706;
+  --semantic-success: #059669;
+  --semantic-danger: #DC2626;
+}
+
+.dark {
+  --bg-canvas: #0F1419;
+  --bg-surface: #182028;
+  --border-subtle: #27323F;
+  --text-primary: #F3F4F6;
+  --text-muted: #9CA3AF;
+  --accent-primary: #3B82F6;
+  --accent-warm: #F59E0B;
+  --semantic-success: #10B981;
+  --semantic-danger: #EF4444;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.tabular-nums {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
