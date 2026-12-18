@@ -1,0 +1,116 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, it, expect, beforeAll } from "vitest";
+import request from "supertest";
+import { initDatabase } from "./db/client.js";
+import { createApp } from "./app.js";
+import { enforceNoAnswerLeak } from "./ai/socraticHint.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const N8N_DIR = path.resolve(__dirname, "../../../n8n-workflows");
+
+describe("ZekaLab Phase 3 — LangGraph Blind Verifier, Socratic Hint & n8n Workflows", () => {
+  let app: ReturnType<typeof createApp>;
+
+  beforeAll(async () => {
+    await initDatabase();
+    app = createApp();
+  });
+
+  it("runs LangGraph Generator -> Blind Verifier -> Retry -> Calibrator and publishes via HITL / n8n webhook", async () => {
+    // 1. Trigger LangGraph via n8n webhook secret with simulated 1st-pass retry
+    const genRes = await request(app)
+      .post("/api/agent/generate-question")
+      .set("X-N8N-Secret", "zekalab-dev-webhook-secret")
+      .send({ category: "logic", targetDifficulty: 1400, simulateRetry: true });
+
+    expect(genRes.status).toBe(201);
+    expect(genRes.body.isValid).toBe(true);
+    expect(genRes.body.retryCount).toBe(1);
+    expect(genRes.body.status).toBe("pending_review");
+    expect(genRes.body.traceSteps.length).toBeGreaterThanOrEqual(5);
+    expect(genRes.body.traceSteps.some((s: { status: string }) => s.status === "retry")).toBe(true);
+
+    const questionId = genRes.body.questionId as string;
+
+    // 2. Editor sees the puzzle in HITL review queue
+    const queueRes = await request(app).get("/api/agent/review-queue").set("X-Demo-Role", "editor");
+    expect(queueRes.status).toBe(200);
+    expect(queueRes.body.items.some((i: { question_id: string }) => i.question_id === questionId)).toBe(true);
+
+    // 3. Publish via n8n resume webhook
+    const pubRes = await request(app)
+      .post(`/api/agent/questions/${questionId}/publish`)
+      .set("X-N8N-Secret", "zekalab-dev-webhook-secret");
+    expect(pubRes.status).toBe(200);
+    expect(pubRes.body.status).toBe("published");
+
+    // 4. Agent runs telemetry reflects self-healed run
+    const runsRes = await request(app).get("/api/agent/runs").set("X-Demo-Role", "admin");
+    expect(runsRes.status).toBe(200);
+    expect(runsRes.body.summary.selfHealedCount).toBeGreaterThanOrEqual(1);
+  });
+
+  it("delivers progressive Level 1 & Level 2 Socratic hints and blocks Level 3 with 409", async () => {
+    const startRes = await request(app)
+      .post("/api/sessions/start")
+      .set("X-Demo-Role", "player")
+      .send({ mode: "adaptive", questionCount: 3 });
+
+    const sessionId = startRes.body.sessionId as string;
+    const qvId = startRes.body.questions[0].questionVersionId as string;
+
+    const h1 = await request(app)
+      .post(`/api/agent/sessions/${sessionId}/hint`)
+      .set("X-Demo-Role", "player")
+      .send({ questionVersionId: qvId, locale: "tr" });
+    expect(h1.status).toBe(200);
+    expect(h1.body.hintLevel).toBe(1);
+    expect(h1.body.eliminatedOptionIndex).toBeNull();
+
+    const h2 = await request(app)
+      .post(`/api/agent/sessions/${sessionId}/hint`)
+      .set("X-Demo-Role", "player")
+      .send({ questionVersionId: qvId, locale: "tr" });
+    expect(h2.status).toBe(200);
+    expect(h2.body.hintLevel).toBe(2);
+    expect(typeof h2.body.eliminatedOptionIndex).toBe("number");
+
+    const h3 = await request(app)
+      .post(`/api/agent/sessions/${sessionId}/hint`)
+      .set("X-Demo-Role", "player")
+      .send({ questionVersionId: qvId, locale: "tr" });
+    expect(h3.status).toBe(409);
+  });
+
+  it("Socratic hint guardrail strips accidental canonical answer leaks (EN & TR)", () => {
+    const resEn = enforceNoAnswerLeak(
+      "The correct answer is Option B: Thermometer.",
+      "Thermometer",
+      1,
+      "Safe strategy hint."
+    );
+    expect(resEn.guardrailTriggered).toBe(true);
+    expect(resEn.safeText).toBe("Safe strategy hint.");
+
+    const resTr = enforceNoAnswerLeak(
+      "Doğru yaklaşım B şıkkı üzerinden gider.",
+      "Kutu B",
+      1,
+      "Güvenli strateji ipucu."
+    );
+    expect(resTr.guardrailTriggered).toBe(true);
+    expect(resTr.safeText).toBe("Güvenli strateji ipucu.");
+  });
+
+  it("exports two valid n8n workflow JSON files with nodes and connections", () => {
+    for (const file of ["hitl-question-publishing.json", "weekly-cognitive-digest.json"]) {
+      const raw = fs.readFileSync(path.join(N8N_DIR, file), "utf8");
+      const parsed = JSON.parse(raw) as { name: string; nodes: unknown[]; connections: Record<string, unknown> };
+      expect(parsed.name).toBeTruthy();
+      expect(parsed.nodes.length).toBeGreaterThanOrEqual(4);
+      expect(Object.keys(parsed.connections).length).toBeGreaterThanOrEqual(3);
+    }
+  });
+});

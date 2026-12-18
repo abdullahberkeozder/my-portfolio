@@ -1,0 +1,62 @@
+{
+  "name": "ZekaLab — Weekly Cognitive Progress Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "cronExpression", "expression": "0 18 * * 0" }]
+        }
+      },
+      "id": "node-weekly-cron",
+      "name": "Sunday 18:00 TRT Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.ZEKALAB_API_URL }}/api/public/leaderboard"
+      },
+      "id": "node-fetch-stats",
+      "name": "Fetch Weekly Cognitive Standings",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const entries = $input.first().json.entries || [];\nreturn entries.map((u) => ({\n  json: {\n    uid: u.uid,\n    displayName: u.displayName,\n    elo: u.elo,\n    digestSubject: `ZekaLab Haftalık Gelişim Özeti — Güncel Elo: ${u.elo}`,\n    recommendedDrills: ['logic', 'numeric', 'spatial']\n  }\n}));"
+      },
+      "id": "node-format-digest",
+      "name": "Build Personalized Drill Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [740, 300]
+    },
+    {
+      "parameters": {
+        "batchSize": 20,
+        "options": {}
+      },
+      "id": "node-batch",
+      "name": "Split In Batches (20)",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [1000, 300]
+    }
+  ],
+  "connections": {
+    "Sunday 18:00 TRT Trigger": {
+      "main": [[{ "node": "Fetch Weekly Cognitive Standings", "type": "main", "index": 0 }]]
+    },
+    "Fetch Weekly Cognitive Standings": {
+      "main": [[{ "node": "Build Personalized Drill Digest", "type": "main", "index": 0 }]]
+    },
+    "Build Personalized Drill Digest": {
+      "main": [[{ "node": "Split In Batches (20)", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}

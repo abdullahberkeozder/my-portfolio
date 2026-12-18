@@ -1,0 +1,120 @@
+{
+  "name": "ZekaLab — HITL Curated Question Publishing",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "zekalab-generate-batch",
+        "responseMode": "onReceived"
+      },
+      "id": "node-webhook-trigger",
+      "name": "Webhook Trigger (Admin UI)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 240]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "cronExpression", "expression": "0 6 * * *" }]
+        }
+      },
+      "id": "node-cron-trigger",
+      "name": "Daily 06:00 Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 420]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ZEKALAB_API_URL }}/api/agent/generate-question",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-N8N-Secret", "value": "={{ $env.N8N_WEBHOOK_SECRET }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ category: $json.body?.category || 'logic', targetDifficulty: $json.body?.targetDifficulty || 1350 }) }}"
+      },
+      "id": "node-langgraph-call",
+      "name": "Invoke LangGraph Blind Verifier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 320]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.isValid }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            },
+            {
+              "leftValue": "={{ $json.qualityScore }}",
+              "rightValue": 75,
+              "operator": { "type": "number", "operation": "gte" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "node-quality-gate",
+      "name": "Quality Score >= 75 Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [720, 320]
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "options": {}
+      },
+      "id": "node-hitl-wait",
+      "name": "Wait for Editor HITL Approval",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [960, 260]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ZEKALAB_API_URL }}/api/agent/questions/{{ $('Invoke LangGraph Blind Verifier').item.json.questionId }}/publish",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-N8N-Secret", "value": "={{ $env.N8N_WEBHOOK_SECRET }}" }
+          ]
+        }
+      },
+      "id": "node-publish",
+      "name": "Publish to PostgreSQL & Firestore",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 260]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger (Admin UI)": {
+      "main": [[{ "node": "Invoke LangGraph Blind Verifier", "type": "main", "index": 0 }]]
+    },
+    "Daily 06:00 Schedule": {
+      "main": [[{ "node": "Invoke LangGraph Blind Verifier", "type": "main", "index": 0 }]]
+    },
+    "Invoke LangGraph Blind Verifier": {
+      "main": [[{ "node": "Quality Score >= 75 Gate", "type": "main", "index": 0 }]]
+    },
+    "Quality Score >= 75 Gate": {
+      "main": [[{ "node": "Wait for Editor HITL Approval", "type": "main", "index": 0 }], []]
+    },
+    "Wait for Editor HITL Approval": {
+      "main": [[{ "node": "Publish to PostgreSQL & Firestore", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}
