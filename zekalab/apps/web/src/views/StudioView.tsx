@@ -465,81 +465,50 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
     : "idle";
 
   return (
-    <div className="mx-auto max-w-[1160px] space-y-5 pb-8">
-      {/* Page Header */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className="mb-1.5 flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              LangGraph · StateGraph
-            </span>
-          </div>
-          <h2 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 text-[#1D4ED8] dark:border-blue-500/30 dark:bg-blue-950/40 dark:text-[#6B93FF]">
-              <Bot className="h-5 w-5" />
-            </span>
-            {t.studioTitle}
-          </h2>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">{t.studioSub}</p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-[1040px] space-y-6 pb-8">
+      {/* Calm Page Header (zero eyebrow pill, zero icon box) */}
+      <header className="border-b border-[var(--border-hairline)] pb-5">
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+          {t.studioTitle}
+        </h1>
+        <p className="mt-1 text-xs text-[var(--text-muted)]">{t.studioSub}</p>
+      </header>
 
-      {/* 1. Top KPI Telemetry Strip (4 crisp hairline cards) */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="surface-card px-4 py-3.5">
-          <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-            <span>{locale === "tr" ? "Doğrulama Oranı" : "Validity Rate"}</span>
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+      {/* 1. Unified 4-Column Telemetry Strip (divide-x, zero card soup) */}
+      <div className="surface-card grid grid-cols-2 divide-x divide-y divide-[var(--border-hairline)] overflow-hidden lg:grid-cols-4 lg:divide-y-0">
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-medium text-[var(--text-muted)]">
+            {locale === "tr" ? "Doğrulama Oranı" : "Validity Rate"}
           </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="tabular-nums text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-              {summary ? `${summary.validityRatePct}%` : "—"}
-            </span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-500/70" />
+          <div className="tabular-nums mt-1.5 text-2xl font-bold text-[#16A34A] dark:text-[#22C55E]">
+            {summary ? `${summary.validityRatePct}%` : "—"}
           </div>
         </div>
 
-        <div className="surface-card px-4 py-3.5">
-          <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-            <span>{locale === "tr" ? "Self-Heal Çalışma" : "Self-Healed Runs"}</span>
-            <span className="h-2 w-2 rounded-full bg-amber-500" />
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-medium text-[var(--text-muted)]">
+            {locale === "tr" ? "Self-Heal" : "Self-Healed"}
           </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="tabular-nums text-2xl font-bold text-amber-600 dark:text-amber-400">
-              {summary ? summary.selfHealedCount : "—"}
-            </span>
-            <RefreshCw className="h-4 w-4 text-amber-500/70" />
+          <div className="tabular-nums mt-1.5 text-2xl font-bold text-[var(--text-primary)]">
+            {summary ? summary.selfHealedCount : "—"}
           </div>
         </div>
 
-        <div className="surface-card px-4 py-3.5">
-          <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-            <span>{locale === "tr" ? "Toplam Çalışma" : "Total Runs"}</span>
-            <span className="h-2 w-2 rounded-full bg-[#5E6AD2]" />
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-medium text-[var(--text-muted)]">
+            {locale === "tr" ? "Toplam Çalışma" : "Total Runs"}
           </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="tabular-nums text-2xl font-bold text-[var(--text-primary)]">
-              {summary ? summary.totalRuns : "—"}
-            </span>
-            <Activity className="h-4 w-4 text-[#5E6AD2]/80" />
+          <div className="tabular-nums mt-1.5 text-2xl font-bold text-[var(--text-primary)]">
+            {summary ? summary.totalRuns : "—"}
           </div>
         </div>
 
-        <div className="surface-card px-4 py-3.5">
-          <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-            <span>{locale === "tr" ? "Bekleyen HITL" : "Pending HITL Queue"}</span>
-            <span
-              className={`h-2 w-2 rounded-full ${
-                queueItems.length > 0 ? "bg-blue-500" : "bg-[var(--text-muted)]/40"
-              }`}
-            />
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-medium text-[var(--text-muted)]">
+            {locale === "tr" ? "Bekleyen HITL" : "Pending HITL"}
           </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="tabular-nums text-2xl font-bold text-[var(--text-primary)]">
-              {queueItems.length}
-            </span>
-            <Layers className="h-4 w-4 text-blue-500/75" />
+          <div className="tabular-nums mt-1.5 text-2xl font-bold text-[var(--text-primary)]">
+            {queueItems.length}
           </div>
         </div>
       </div>

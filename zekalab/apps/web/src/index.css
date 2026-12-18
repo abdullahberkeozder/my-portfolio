@@ -20,18 +20,18 @@
  */
 
 :root {
-  --bg-canvas: #F5F3F1;
-  --bg-sidebar: #EFECE8;
+  --bg-canvas: #FAF9F7;
+  --bg-sidebar: #F4F3F0;
   --bg-surface: #FFFFFF;
-  --bg-surface-elevated: #FAF9F7;
-  --border-hairline: #E2DED8;
-  --border-strong: #CEC8BE;
-  --text-primary: #19232D;
-  --text-secondary: #52606D;
-  --text-muted: #7B8794;
+  --bg-surface-elevated: #F5F4F1;
+  --border-hairline: rgba(17, 24, 39, 0.08);
+  --border-strong: rgba(17, 24, 39, 0.14);
+  --text-primary: #111827;
+  --text-secondary: #52525B;
+  --text-muted: #71717A;
 
-  --accent-brilliant: #29CC57;
-  --accent-brilliant-deep: #1FA143;
+  --accent-brilliant: #16A34A;
+  --accent-brilliant-deep: #15803D;
   --accent-blue: #1D4ED8;
   --accent-blue-deep: #1E40AF;
   --accent-indigo: #5E6AD2;
@@ -40,18 +40,18 @@
 }
 
 .dark {
-  --bg-canvas: #08090A;
-  --bg-sidebar: #0F1011;
-  --bg-surface: #141517;
-  --bg-surface-elevated: #1C1E21;
+  --bg-canvas: #09090B;
+  --bg-sidebar: #0D0D10;
+  --bg-surface: #121215;
+  --bg-surface-elevated: #1A1A1F;
   --border-hairline: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.14);
-  --text-primary: #F7F8F8;
-  --text-secondary: #A0A6B0;
-  --text-muted: #6C727F;
+  --text-primary: #FAFAFA;
+  --text-secondary: #A1A1AA;
+  --text-muted: #71717A;
 
-  --accent-brilliant: #29CC57;
-  --accent-brilliant-deep: #1B913C;
+  --accent-brilliant: #22C55E;
+  --accent-brilliant-deep: #16A34A;
   --accent-blue: #4F7DF3;
   --accent-blue-deep: #2C55C9;
   --accent-indigo: #6B77E8;
@@ -110,13 +110,13 @@ h1, h2, h3, h4 {
 }
 
 .btn-brilliant {
-  background: #29CC57;
-  color: #092612;
-  border: 1px solid #22B34B;
-  box-shadow: 0 3px 0 #1B8F3C;
+  background: #16A34A;
+  color: #FFFFFF;
+  border: 1px solid #15803D;
+  box-shadow: 0 2px 0 #166534;
 }
 .btn-brilliant:not(:disabled):active {
-  box-shadow: 0 1px 0 #1B8F3C;
+  box-shadow: 0 1px 0 #166534;
 }
 
 .btn-cobalt {
@@ -176,11 +176,12 @@ h1, h2, h3, h4 {
   box-shadow: 0 1px 0 var(--border-strong);
 }
 
-/* Linear hairline card primitive */
+/* Calm hairline card primitive (shadcn/Linear restraint) */
 .surface-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-hairline);
-  border-radius: 16px;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 
 .surface-elevated {

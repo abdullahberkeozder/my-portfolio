@@ -108,18 +108,18 @@ export const RavenMatrixSvg: React.FC<{
 
   return (
     <div
-      className={`${
-        compact ? "p-3" : "my-5 p-5"
-      } rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] bg-editorial-grid`}
+      className={
+        compact
+          ? "pt-2"
+          : "my-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] p-5"
+      }
     >
-      <div className="mb-3 flex items-center justify-between text-[11px] font-semibold text-[var(--text-muted)]">
+      <div className="mb-3 flex items-center justify-between text-[11px] font-medium text-[var(--text-muted)]">
         <span lang="en" className="inline-flex items-center gap-1.5 font-mono tracking-wider">
-          <Sparkles className="h-3.5 w-3.5 text-[#1D4ED8] dark:text-blue-400" />
+          <Sparkles className="h-3.5 w-3.5" />
           RAVEN 3×3
         </span>
-        <span className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono">
-          {matrix.rule}
-        </span>
+        <span className="font-mono text-[10px]">{matrix.rule}</span>
       </div>
       <div className={`mx-auto grid ${compact ? "max-w-[216px] gap-2" : "max-w-[312px] gap-2.5"} grid-cols-3`}>
         {matrix.rows.flatMap((row, rIdx) =>

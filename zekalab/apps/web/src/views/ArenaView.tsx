@@ -626,207 +626,127 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
     );
   }
 
-  // 2. Pre-Session Split Editorial Hero & Category Mastery Cards
+  // 2. Calm Split Editorial Hero (zero nested card fatigue)
   if (!sessionId || !currentQuestion) {
     return (
-      <div className="mx-auto max-w-[1040px]">
+      <div className="mx-auto max-w-[980px]">
         <DailyQuestsBar
           quests={analyticsQuery.data?.dailyQuests ?? []}
           streakDays={analyticsQuery.data?.activeStreakDays ?? 0}
           locale={locale}
           onSelectCategory={(cat) => setSelectedCat(cat)}
         />
-        <div className="surface-card overflow-hidden bg-white shadow-sm dark:bg-[#141517]">
-          <div className="grid grid-cols-1 items-center gap-8 p-6 sm:p-9 lg:grid-cols-12 lg:gap-10">
-            {/* Left Column: Editorial Hero + Tactile Category Cards + Primary CTA */}
-            <div className="lg:col-span-7">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#22B34B]/30 bg-[#29CC57]/12 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#158034] dark:border-[#29CC57]/35 dark:text-[#4AE073]">
-                <Sparkles className="h-3.5 w-3.5" />
-                {locale === "tr" ? "İnteraktif Bilişsel Arena" : "Interactive Cognitive Arena"}
-              </span>
 
-              <h1 className="mt-4 text-3xl font-extrabold leading-[1.12] tracking-tight text-[var(--text-primary)] sm:text-[40px]">
-                {t.heroTitle}
-              </h1>
-              <p className="mt-3 max-w-[54ch] text-[15px] leading-relaxed text-[var(--text-secondary)]">
-                {t.heroDesc}
-              </p>
+        <div className="grid grid-cols-1 items-start gap-10 pt-2 lg:grid-cols-12 lg:gap-12">
+          {/* Left Column: Editorial Hero + Calm Segmented Selector + Single Primary CTA */}
+          <div className="lg:col-span-6 lg:pt-4">
+            <h1 className="text-3xl font-bold leading-[1.12] tracking-tight text-[var(--text-primary)] sm:text-[38px]">
+              {t.heroTitle}
+            </h1>
+            <p className="mt-4 max-w-[46ch] text-[15px] leading-relaxed text-[var(--text-secondary)]">
+              {t.heroDesc}
+            </p>
 
-              {/* Symmetric Category Mastery Grid: Featured Full-Width Adaptive Bar + 2×2 Pillar Grid */}
-              <div className="mt-6 space-y-2.5">
-                {(() => {
-                  const adaptiveCard = CATEGORY_CARDS[0];
-                  const AdaptiveIcon = adaptiveCard.icon;
-                  const adaptiveActive = selectedCat === "all";
+            {/* Calm Category Segmented Selector */}
+            <div className="mt-8">
+              <div className="mb-2.5 text-xs font-medium text-[var(--text-muted)]">
+                {locale === "tr" ? "Odak Alanı" : "Focus Domain"}
+              </div>
+              <div
+                role="group"
+                aria-label={locale === "tr" ? "Odak Alanı" : "Focus Domain"}
+                className="flex flex-wrap gap-2"
+              >
+                {CATEGORY_CARDS.map((card) => {
+                  const active = selectedCat === card.id;
+                  const label = card.id === "all" ? t.allCategories : CATEGORY_META[card.id][locale];
                   return (
                     <button
+                      key={card.id}
                       type="button"
-                      onClick={() => setSelectedCat("all")}
-                      className={`group flex w-full items-center justify-between gap-4 rounded-2xl border p-3.5 text-left transition-all duration-150 ${
-                        adaptiveActive
-                          ? `${adaptiveCard.activeBorder} shadow-[0_3px_0_rgba(27,143,60,0.45)]`
-                          : "border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] shadow-[0_2px_0_var(--border-strong)] hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:bg-white dark:hover:bg-[#1C1E21]"
+                      onClick={() => setSelectedCat(card.id)}
+                      className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+                        active
+                          ? "border-[#111827] bg-[#111827] text-white dark:border-[#FAFAFA] dark:bg-[#FAFAFA] dark:text-[#09090B]"
+                          : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                       }`}
                     >
-                      <div className="flex items-center gap-3">
-                        <span
-                          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-150 group-hover:scale-105 ${adaptiveCard.iconBg}`}
-                        >
-                          <AdaptiveIcon className="h-5 w-5" />
-                        </span>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-[var(--text-primary)]">
-                              {t.allCategories}
-                            </span>
-                            <span className="rounded-full bg-[#29CC57]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[#158034] dark:text-[#4AE073]">
-                              {locale === "tr" ? "Önerilen" : "Recommended"}
-                            </span>
-                          </div>
-                          <span className="mt-0.5 block text-[11px] leading-snug text-[var(--text-secondary)]">
-                            {locale === "tr" ? adaptiveCard.subTr : adaptiveCard.subEn}
-                          </span>
-                        </div>
-                      </div>
-                      <span className="tabular-nums shrink-0 rounded-md border border-[var(--border-hairline)] bg-white/80 px-2 py-1 text-[11px] font-bold text-[var(--text-muted)] dark:bg-[#141517]/80">
-                        {adaptiveCard.count}Q
-                      </span>
+                      {label}
                     </button>
                   );
-                })()}
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  {CATEGORY_CARDS.slice(1).map((card) => {
-                    const Icon = card.icon;
-                    const active = selectedCat === card.id;
-                    const label = card.id === "all" ? t.allCategories : CATEGORY_META[card.id][locale];
-                    return (
-                      <button
-                        key={card.id}
-                        type="button"
-                        onClick={() => setSelectedCat(card.id)}
-                        className={`group flex flex-col items-start rounded-2xl border p-3.5 text-left transition-all duration-150 ${
-                          active
-                            ? `${card.activeBorder} -translate-y-0.5 shadow-[0_3px_0_rgba(0,0,0,0.12)]`
-                            : "border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] shadow-[0_2px_0_var(--border-strong)] hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:bg-white dark:hover:bg-[#1C1E21]"
-                        }`}
-                      >
-                        <div className="flex w-full items-center justify-between gap-2">
-                          <span
-                            className={`inline-flex h-8 w-8 items-center justify-center rounded-xl transition-transform duration-150 group-hover:scale-105 ${card.iconBg}`}
-                          >
-                            <Icon className="h-4 w-4" />
-                          </span>
-                          <span className="tabular-nums rounded-md border border-[var(--border-hairline)] bg-white/80 px-1.5 py-0.5 text-[10px] font-bold text-[var(--text-muted)] dark:bg-[#141517]/80">
-                            {card.count}Q
-                          </span>
-                        </div>
-                        <span className="mt-2.5 text-sm font-bold text-[var(--text-primary)]">{label}</span>
-                        <span className="mt-0.5 text-[11px] leading-snug text-[var(--text-secondary)]">
-                          {locale === "tr" ? card.subTr : card.subEn}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {error && (
-                <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
-                  {error}
-                </div>
-              )}
-
-              {/* Primary CTA & Keyboard Shortcut Strip */}
-              <div className="mt-6 flex flex-col items-start gap-4">
-                <button
-                  onClick={startNewSession}
-                  disabled={loading}
-                  className="btn-tactile btn-brilliant px-7 py-3.5 text-[15px] shadow-sm"
-                >
-                  <Play className="h-4 w-4 fill-current" />
-                  {t.startAdaptive}
-                </button>
-
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[var(--text-secondary)]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <kbd className="keycap">1</kbd>
-                    <span className="text-[var(--text-muted)]">–</span>
-                    <kbd className="keycap">4</kbd>
-                    <span>{locale === "tr" ? "Seç" : "Select"}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <kbd className="keycap">H</kbd>
-                    <span>{locale === "tr" ? "İpucu" : "Hint"}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <kbd className="keycap">↵</kbd>
-                    <span>{locale === "tr" ? "Gönder / İlerle" : "Submit / Next"}</span>
-                  </span>
-                </div>
+                })}
               </div>
             </div>
 
-            {/* Right Column: Live Interactive Preview Card */}
-            <div className="lg:col-span-5">
-              <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] p-4 shadow-sm sm:p-5">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div
-                    role="tablist"
-                    aria-label={locale === "tr" ? "Önizleme Laboratuvarı" : "Preview Lab"}
-                    className="inline-flex flex-wrap rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
-                  >
-                    {(
-                      [
-                        { id: "raven", label: "Raven" },
-                        { id: "ordering", label: "Ordering" },
-                        { id: "function", label: "Function" },
-                        { id: "analogy", label: "Analogy" },
-                      ] as const
-                    ).map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={previewTab === item.id}
-                        onClick={() => setPreviewTab(item.id)}
-                        className={`rounded-lg px-2 py-1 font-mono text-[10px] font-bold transition ${
-                          previewTab === item.id
-                            ? "bg-[#1D4ED8] text-white shadow-xs dark:bg-[#5E6AD2]"
-                            : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                        }`}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                  </div>
-                  <span className="tabular-nums rounded-md border border-[var(--border-hairline)] bg-white px-2 py-0.5 text-[11px] font-bold text-[#1D4ED8] dark:bg-[#141517] dark:text-blue-400">
-                    Elo 1420
-                  </span>
-                </div>
+            {error && (
+              <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+                {error}
+              </div>
+            )}
 
-                {previewTab === "raven" && <RavenMatrixSvg spec={PREVIEW_RAVEN_SPEC} compact />}
-                {previewTab === "ordering" && (
-                  <InteractiveOrderingBoard spec={PREVIEW_ORDERING_SPEC} locale={locale} compact />
-                )}
-                {previewTab === "function" && (
-                  <FunctionMachineBoard spec={PREVIEW_FUNCTION_SPEC} locale={locale} compact />
-                )}
-                {previewTab === "analogy" && (
-                  <AnalogyBridgeBoard spec={PREVIEW_ANALOGY_SPEC} locale={locale} compact />
-                )}
+            {/* Single Primary CTA + Quiet Shortcut Hint */}
+            <div className="mt-8 flex flex-col items-start gap-3.5">
+              <button
+                onClick={startNewSession}
+                disabled={loading}
+                className="btn-tactile btn-brilliant px-6 py-3 text-sm"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                {t.startAdaptive}
+              </button>
+              <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                {locale === "tr"
+                  ? "1–4 Seç · H İpucu · Enter Gönder"
+                  : "1–4 Select · H Hint · Enter Submit"}
+              </p>
+            </div>
+          </div>
 
-                <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
-                  <p className="text-[11px] font-medium text-[var(--text-secondary)]">
-                    {locale === "tr"
-                      ? "Canlı Prosedürel Matris · Glicko-2 Adaptif Motor"
-                      : "Live Procedural Matrix · Glicko-2 Adaptive Engine"}
-                  </p>
-                  <span className="shrink-0 rounded-full bg-blue-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-blue-700 dark:text-blue-300">
-                    45s
-                  </span>
+          {/* Right Column: Single Clean Interactive Lab Card (zero nested borders) */}
+          <div className="lg:col-span-6">
+            <div className="surface-card p-5 sm:p-6">
+              <div className="mb-4 border-b border-[var(--border-hairline)] pb-3">
+                <div
+                  role="tablist"
+                  aria-label={locale === "tr" ? "Önizleme Laboratuvarı" : "Preview Lab"}
+                  className="flex flex-wrap gap-1"
+                >
+                  {(
+                    [
+                      { id: "raven", label: "Raven" },
+                      { id: "ordering", label: "Ordering" },
+                      { id: "function", label: "Function" },
+                      { id: "analogy", label: "Analogy" },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={previewTab === item.id}
+                      onClick={() => setPreviewTab(item.id)}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                        previewTab === item.id
+                          ? "bg-[var(--bg-surface-elevated)] font-semibold text-[var(--text-primary)]"
+                          : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
                 </div>
               </div>
+
+              {previewTab === "raven" && <RavenMatrixSvg spec={PREVIEW_RAVEN_SPEC} compact />}
+              {previewTab === "ordering" && (
+                <InteractiveOrderingBoard spec={PREVIEW_ORDERING_SPEC} locale={locale} compact />
+              )}
+              {previewTab === "function" && (
+                <FunctionMachineBoard spec={PREVIEW_FUNCTION_SPEC} locale={locale} compact />
+              )}
+              {previewTab === "analogy" && (
+                <AnalogyBridgeBoard spec={PREVIEW_ANALOGY_SPEC} locale={locale} compact />
+              )}
             </div>
           </div>
         </div>
@@ -849,8 +769,8 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
         </div>
       )}
 
-      {/* Top Focus Bar: Segmented Pill Progress + Telemetry + Circular Countdown Ring */}
-      <div className="surface-card flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3 shadow-xs dark:bg-[#141517]">
+      {/* Calm Focus Header (border-b hairline, zero outer card box) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
           {/* Segmented Pill Progress Bar */}
           <div className="flex items-center gap-1.5" aria-label={`${currentIdx + 1} / ${questions.length}`}>
@@ -861,51 +781,43 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
 
               let segClass = "w-5 bg-black/[0.08] dark:bg-white/[0.12]";
               if (isCurrent && outcome === undefined) {
-                segClass = "w-8 bg-[#1D4ED8] animate-pulse dark:bg-[#4F7DF3]";
+                segClass = "w-8 bg-[#111827] dark:bg-[#FAFAFA]";
               } else if (outcome === true) {
-                segClass = "w-5 bg-[#29CC57]";
+                segClass = "w-5 bg-[#16A34A]";
               } else if (outcome === false) {
                 segClass = "w-5 bg-rose-500";
               } else if (isPast) {
-                segClass = "w-5 bg-[#29CC57]";
+                segClass = "w-5 bg-[#16A34A]";
               }
 
               return (
                 <span
                   key={idx}
-                  className={`h-2.5 rounded-full transition-all duration-300 ${segClass}`}
+                  className={`h-1.5 rounded-full transition-all duration-300 ${segClass}`}
                 />
               );
             })}
           </div>
 
-          <span className="tabular-nums text-sm font-bold text-[var(--text-primary)]">
+          <span className="tabular-nums text-xs font-semibold text-[var(--text-primary)]">
             {currentIdx + 1} / {questions.length}
           </span>
 
-          <span className={`rounded-lg px-2.5 py-0.5 text-xs font-bold ${catMeta.bg}`}>
-            {catMeta[locale]}
-          </span>
-
-          <span className="tabular-nums rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] px-2 py-0.5 text-xs font-semibold text-[var(--text-secondary)]">
-            Elo {currentQuestion.difficultyRating}
+          <span className="text-xs font-medium text-[var(--text-muted)]">
+            {catMeta[locale]} · Elo {currentQuestion.difficultyRating}
           </span>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1 rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">
-            <Flame className="h-3.5 w-3.5 fill-current" />
-            <span className="tabular-nums">{streak}</span>
+        <div className="flex items-center gap-4">
+          <div className="tabular-nums text-xs font-medium text-[var(--text-secondary)]">
+            <Flame className="mr-1 inline h-3.5 w-3.5 text-amber-500" />
+            {streak} · {score} pts
           </div>
           {streak >= 2 && (
-            <span className="animate-zeka-pop rounded-full border border-amber-500/40 bg-gradient-to-r from-amber-500/20 to-orange-500/20 px-2 py-0.5 font-mono text-[11px] font-extrabold text-amber-800 dark:text-amber-200">
+            <span className="rounded-full bg-amber-500/12 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-800 dark:text-amber-300">
               {streak >= 5 ? "2×" : streak >= 3 ? "1.5×" : "COMBO"}
             </span>
           )}
-
-          <div className="tabular-nums rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] px-2.5 py-1 text-xs font-bold text-[var(--text-primary)]">
-            {score} pts
-          </div>
 
           <CircularTimer secondsLeft={secondsLeft} duration={QUESTION_DURATION_SEC} paused={isOffline} />
         </div>
@@ -997,22 +909,21 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
               );
 
               let cardStyle =
-                "border-[var(--border-hairline)] bg-white text-[var(--text-primary)] shadow-[0_3px_0_var(--border-strong)] hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-50/30 hover:shadow-[0_3px_0_#93C5FD] active:translate-y-[2px] active:shadow-[0_1px_0_#93C5FD] dark:bg-[#141517] dark:hover:border-blue-500/50 dark:hover:bg-blue-950/20";
+                "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-elevated)]";
               let keycapStyle = "";
 
               if (isCorrectOpt) {
                 cardStyle =
-                  "border-[#22B34B] bg-emerald-50 text-emerald-950 shadow-[0_3px_0_#1B8F3C] dark:border-[#29CC57] dark:bg-emerald-950/45 dark:text-emerald-100 dark:shadow-[0_3px_0_#1B913C]";
-                keycapStyle =
-                  "!border-[#22B34B] !border-b-[#1B8F3C] !bg-[#29CC57] !text-[#092612]";
+                  "border-[#16A34A] bg-emerald-50 text-emerald-950 dark:border-[#22C55E] dark:bg-emerald-950/35 dark:text-emerald-100";
+                keycapStyle = "!border-[#16A34A] !bg-[#16A34A] !text-white";
               } else if (isWrongSelected) {
                 cardStyle =
-                  "border-rose-500 bg-rose-50 text-rose-950 shadow-[0_3px_0_#BE123C] dark:border-rose-500 dark:bg-rose-950/45 dark:text-rose-100 dark:shadow-[0_3px_0_#9F1239]";
-                keycapStyle = "!border-rose-600 !border-b-rose-800 !bg-rose-500 !text-white";
+                  "border-rose-500 bg-rose-50 text-rose-950 dark:border-rose-500 dark:bg-rose-950/35 dark:text-rose-100";
+                keycapStyle = "!border-rose-500 !bg-rose-500 !text-white";
               } else if (!answerFeedback && isSelected) {
                 cardStyle =
-                  "border-[#1D4ED8] bg-blue-50/80 text-[#19232D] shadow-[0_3px_0_#172E83] dark:border-[#4F7DF3] dark:bg-blue-950/40 dark:text-[#F7F8F8] dark:shadow-[0_3px_0_#2C55C9]";
-                keycapStyle = "!border-[#1E40AF] !border-b-[#172E83] !bg-[#1D4ED8] !text-white";
+                  "border-[#111827] bg-[var(--bg-surface-elevated)] text-[var(--text-primary)] dark:border-[#FAFAFA]";
+                keycapStyle = "!border-[#111827] !bg-[#111827] !text-white dark:!border-[#FAFAFA] dark:!bg-[#FAFAFA] dark:!text-[#09090B]";
               }
 
               return (
@@ -1031,8 +942,8 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
                     playClick();
                     setSelectedOption(idx);
                   }}
-                  className={`flex min-h-[58px] items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 text-left text-[15px] font-medium transition-all duration-100 disabled:cursor-default ${cardStyle} ${
-                    isEliminated ? "opacity-40 line-through hover:translate-y-0" : ""
+                  className={`flex min-h-[54px] items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-[15px] font-medium transition-colors duration-100 disabled:cursor-default ${cardStyle} ${
+                    isEliminated ? "opacity-40 line-through" : ""
                   }`}
                 >
                   <div className="flex items-center gap-3.5">

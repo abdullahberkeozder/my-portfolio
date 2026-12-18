@@ -147,9 +147,11 @@ export const InteractiveOrderingBoard: React.FC<InteractiveOrderingBoardProps> =
 
   return (
     <div
-      className={`${
-        compact ? "p-3.5" : "my-5 p-5"
-      } rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] bg-editorial-grid`}
+      className={
+        compact
+          ? "pt-2"
+          : "my-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] p-5"
+      }
     >
       {/* Header */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

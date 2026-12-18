@@ -60,9 +60,9 @@ export const ActivityHeatmap: React.FC<ActivityHeatmapProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-800 dark:text-amber-300">
-            <Flame className="h-3.5 w-3.5 fill-current" />
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+            <Flame className="h-3.5 w-3.5 text-amber-500" />
             <span className="tabular-nums">{streakDays}</span>
             <span>{locale === "tr" ? "gün seri" : "day streak"}</span>
           </span>
