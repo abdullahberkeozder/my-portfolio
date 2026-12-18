@@ -1,0 +1,7351 @@
+{
+  "version": 1,
+  "chunked": {
+    "version": 1,
+    "disableAudioDecoder": false,
+    "platform": "win32",
+    "osRelease": "10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-12650H",
+    "logicalCpus": 16,
+    "totalMemoryMiB": 16122.2,
+    "results": [
+      {
+        "iteration": 1,
+        "name": "audio-5min",
+        "method": "audio",
+        "sourceMs": 300000,
+        "targetMs": 301000,
+        "measuredTargetMs": 301000,
+        "sizesMiB": [
+          4.1,
+          4.2
+        ],
+        "analysisStages": [
+          "Reading source subtitles…",
+          "Decoding destination audio in chunks…",
+          "Decoding source audio in chunks…",
+          "Matching audio across cuts…",
+          "4 matched sections · 25 transferable cues"
+        ],
+        "browserVersion": "160.0.8195.19",
+        "message": "4 matched sections · 25 transferable cues",
+        "elapsedMs": 3830,
+        "memory": {
+          "baselineMiB": 381.1,
+          "peakMiB": 616.8,
+          "deltaMiB": 235.7,
+          "samples": 38,
+          "inaccessible": 0
+        },
+        "accuracy": {
+          "toleranceMs": 32,
+          "transferable": 28,
+          "correct": 25,
+          "wrongTime": 0,
+          "missed": 3,
+          "removedExported": 0,
+          "removedTotal": 6,
+          "unknownExported": [],
+          "medianErrorMs": 0,
+          "p95ErrorMs": 8,
+          "maxErrorMs": 8,
+          "cues": [
+            {
+              "text": "Cue 01",
+              "source": [
+                250,
+                1000
+              ],
+              "expected": [
+                250,
+                1000
+              ],
+              "exported": [
+                250,
+                1000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 02",
+              "source": [
+                2000,
+                2750
+              ],
+              "expected": [
+                2000,
+                2750
+              ],
+              "exported": [
+                2000,
+                2750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 03",
+              "source": [
+                16250,
+                17000
+              ],
+              "expected": [
+                16250,
+                17000
+              ],
+              "exported": [
+                16250,
+                17000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 04",
+              "source": [
+                32500,
+                33250
+              ],
+              "expected": [
+                32500,
+                33250
+              ],
+              "exported": [
+                32500,
+                33250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 05",
+              "source": [
+                48750,
+                49500
+              ],
+              "expected": [
+                48750,
+                49500
+              ],
+              "exported": [
+                48750,
+                49500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 06",
+              "source": [
+                62000,
+                62750
+              ],
+              "expected": [
+                62000,
+                62750
+              ],
+              "exported": [
+                62000,
+                62750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 07",
+              "source": [
+                63750,
+                64500
+              ],
+              "expected": [
+                63750,
+                64500
+              ],
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 08",
+              "source": [
+                65250,
+                66000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 09",
+              "source": [
+                68500,
+                69250
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 10",
+              "source": [
+                72250,
+                73000
+              ],
+              "expected": [
+                74250,
+                75000
+              ],
+              "exported": [
+                74250,
+                75000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 11",
+              "source": [
+                74000,
+                74750
+              ],
+              "expected": [
+                76000,
+                76750
+              ],
+              "exported": [
+                76000,
+                76750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 12",
+              "source": [
+                89500,
+                90250
+              ],
+              "expected": [
+                91500,
+                92250
+              ],
+              "exported": [
+                91500,
+                92250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 13",
+              "source": [
+                107000,
+                107750
+              ],
+              "expected": [
+                109000,
+                109750
+              ],
+              "exported": [
+                109000,
+                109750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 14",
+              "source": [
+                124500,
+                125250
+              ],
+              "expected": [
+                126500,
+                127250
+              ],
+              "exported": [
+                126500,
+                127250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 15",
+              "source": [
+                139000,
+                139750
+              ],
+              "expected": [
+                141000,
+                141750
+              ],
+              "exported": [
+                141000,
+                141750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 16",
+              "source": [
+                140750,
+                141500
+              ],
+              "expected": [
+                142750,
+                143500
+              ],
+              "exported": [
+                142750,
+                143500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 17",
+              "source": [
+                142250,
+                143000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 18",
+              "source": [
+                145000,
+                145750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 19",
+              "source": [
+                148250,
+                149000
+              ],
+              "expected": [
+                147250,
+                148000
+              ],
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 20",
+              "source": [
+                150000,
+                150750
+              ],
+              "expected": [
+                149000,
+                149750
+              ],
+              "exported": [
+                148992,
+                149742
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 21",
+              "source": [
+                166000,
+                166750
+              ],
+              "expected": [
+                165000,
+                165750
+              ],
+              "exported": [
+                164992,
+                165742
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 22",
+              "source": [
+                184000,
+                184750
+              ],
+              "expected": [
+                183000,
+                183750
+              ],
+              "exported": [
+                182992,
+                183742
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 23",
+              "source": [
+                202000,
+                202750
+              ],
+              "expected": [
+                201000,
+                201750
+              ],
+              "exported": [
+                200992,
+                201742
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 24",
+              "source": [
+                217000,
+                217750
+              ],
+              "expected": [
+                216000,
+                216750
+              ],
+              "exported": [
+                215992,
+                216742
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 25",
+              "source": [
+                218750,
+                219500
+              ],
+              "expected": [
+                217750,
+                218500
+              ],
+              "exported": [
+                217742,
+                218492
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 26",
+              "source": [
+                220250,
+                221000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 27",
+              "source": [
+                223000,
+                223750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 28",
+              "source": [
+                226250,
+                227000
+              ],
+              "expected": [
+                227250,
+                228000
+              ],
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 29",
+              "source": [
+                228000,
+                228750
+              ],
+              "expected": [
+                229000,
+                229750
+              ],
+              "exported": [
+                229008,
+                229758
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 30",
+              "source": [
+                244500,
+                245250
+              ],
+              "expected": [
+                245500,
+                246250
+              ],
+              "exported": [
+                245508,
+                246258
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 31",
+              "source": [
+                263000,
+                263750
+              ],
+              "expected": [
+                264000,
+                264750
+              ],
+              "exported": [
+                264008,
+                264758
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 32",
+              "source": [
+                281500,
+                282250
+              ],
+              "expected": [
+                282500,
+                283250
+              ],
+              "exported": [
+                282508,
+                283258
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 33",
+              "source": [
+                297000,
+                297750
+              ],
+              "expected": [
+                298000,
+                298750
+              ],
+              "exported": [
+                298008,
+                298758
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 34",
+              "source": [
+                298750,
+                299500
+              ],
+              "expected": [
+                299750,
+                300500
+              ],
+              "exported": [
+                299758,
+                300508
+              ],
+              "errorMs": 8
+            }
+          ]
+        },
+        "summary": {
+          "schemaVersion": 1,
+          "kind": "transfer-summary",
+          "method": "audio",
+          "files": {
+            "sourceVideo": "audio-5min-source.mp4",
+            "sourceSubtitles": "audio-5min.srt",
+            "destinationVideo": "audio-5min-target.mp4",
+            "outputSubtitles": "audio-5min-aligned.srt"
+          },
+          "transferredCueCount": 25,
+          "sections": [
+            {
+              "source": {
+                "startMs": 0,
+                "endMs": 64496
+              },
+              "destination": {
+                "startMs": 0,
+                "endMs": 64496
+              },
+              "offsetMs": 0,
+              "anchors": 63
+            },
+            {
+              "source": {
+                "startMs": 71712,
+                "endMs": 141984
+              },
+              "destination": {
+                "startMs": 73712,
+                "endMs": 143984
+              },
+              "offsetMs": 2000,
+              "anchors": 69
+            },
+            {
+              "source": {
+                "startMs": 148480,
+                "endMs": 219920
+              },
+              "destination": {
+                "startMs": 147472,
+                "endMs": 218912
+              },
+              "offsetMs": -1008,
+              "anchors": 70
+            },
+            {
+              "source": {
+                "startMs": 226320,
+                "endMs": 299904
+              },
+              "destination": {
+                "startMs": 227328,
+                "endMs": 300912
+              },
+              "offsetMs": 1008,
+              "anchors": 72
+            }
+          ],
+          "skippedCues": [
+            {
+              "id": "cue-7",
+              "startMs": 63750,
+              "endMs": 64500,
+              "text": "Cue 07",
+              "reason": "crosses-section-boundary"
+            },
+            {
+              "id": "cue-8",
+              "startMs": 65250,
+              "endMs": 66000,
+              "text": "Cue 08",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-9",
+              "startMs": 68500,
+              "endMs": 69250,
+              "text": "Cue 09",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-17",
+              "startMs": 142250,
+              "endMs": 143000,
+              "text": "Cue 17",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-18",
+              "startMs": 145000,
+              "endMs": 145750,
+              "text": "Cue 18",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-19",
+              "startMs": 148250,
+              "endMs": 149000,
+              "text": "Cue 19",
+              "reason": "crosses-section-boundary"
+            },
+            {
+              "id": "cue-26",
+              "startMs": 220250,
+              "endMs": 221000,
+              "text": "Cue 26",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-27",
+              "startMs": 223000,
+              "endMs": 223750,
+              "text": "Cue 27",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-28",
+              "startMs": 226250,
+              "endMs": 227000,
+              "text": "Cue 28",
+              "reason": "crosses-section-boundary"
+            }
+          ]
+        }
+      },
+      {
+        "iteration": 1,
+        "name": "audio-10min",
+        "method": "audio",
+        "sourceMs": 599000,
+        "targetMs": 599000,
+        "measuredTargetMs": 599000,
+        "sizesMiB": [
+          8.2,
+          8.3
+        ],
+        "analysisStages": [
+          "Reading source subtitles…",
+          "Decoding destination audio in chunks…",
+          "Decoding source audio in chunks…",
+          "Matching audio across cuts…",
+          "4 matched sections · 28 transferable cues"
+        ],
+        "browserVersion": "160.0.8195.19",
+        "message": "4 matched sections · 28 transferable cues",
+        "elapsedMs": 5840,
+        "memory": {
+          "baselineMiB": 379.2,
+          "peakMiB": 607.9,
+          "deltaMiB": 228.7,
+          "samples": 58,
+          "inaccessible": 0
+        },
+        "accuracy": {
+          "toleranceMs": 32,
+          "transferable": 28,
+          "correct": 28,
+          "wrongTime": 0,
+          "missed": 0,
+          "removedExported": 0,
+          "removedTotal": 6,
+          "unknownExported": [],
+          "medianErrorMs": 0,
+          "p95ErrorMs": 6,
+          "maxErrorMs": 6,
+          "cues": [
+            {
+              "text": "Cue 01",
+              "source": [
+                250,
+                1000
+              ],
+              "expected": [
+                250,
+                1000
+              ],
+              "exported": [
+                250,
+                1000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 02",
+              "source": [
+                2000,
+                2750
+              ],
+              "expected": [
+                2000,
+                2750
+              ],
+              "exported": [
+                2000,
+                2750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 03",
+              "source": [
+                35000,
+                35750
+              ],
+              "expected": [
+                35000,
+                35750
+              ],
+              "exported": [
+                35000,
+                35750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 04",
+              "source": [
+                70000,
+                70750
+              ],
+              "expected": [
+                70000,
+                70750
+              ],
+              "exported": [
+                70000,
+                70750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 05",
+              "source": [
+                105000,
+                105750
+              ],
+              "expected": [
+                105000,
+                105750
+              ],
+              "exported": [
+                105000,
+                105750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 06",
+              "source": [
+                137000,
+                137750
+              ],
+              "expected": [
+                137000,
+                137750
+              ],
+              "exported": [
+                137000,
+                137750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 07",
+              "source": [
+                138750,
+                139500
+              ],
+              "expected": [
+                138750,
+                139500
+              ],
+              "exported": [
+                138750,
+                139500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 08",
+              "source": [
+                140250,
+                141000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 09",
+              "source": [
+                144000,
+                144750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 10",
+              "source": [
+                148250,
+                149000
+              ],
+              "expected": [
+                150250,
+                151000
+              ],
+              "exported": [
+                150250,
+                151000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 11",
+              "source": [
+                150000,
+                150750
+              ],
+              "expected": [
+                152000,
+                152750
+              ],
+              "exported": [
+                152000,
+                152750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 12",
+              "source": [
+                183500,
+                184250
+              ],
+              "expected": [
+                185500,
+                186250
+              ],
+              "exported": [
+                185500,
+                186250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 13",
+              "source": [
+                219000,
+                219750
+              ],
+              "expected": [
+                221000,
+                221750
+              ],
+              "exported": [
+                221000,
+                221750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 14",
+              "source": [
+                254500,
+                255250
+              ],
+              "expected": [
+                256500,
+                257250
+              ],
+              "exported": [
+                256500,
+                257250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 15",
+              "source": [
+                287000,
+                287750
+              ],
+              "expected": [
+                289000,
+                289750
+              ],
+              "exported": [
+                289000,
+                289750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 16",
+              "source": [
+                288750,
+                289500
+              ],
+              "expected": [
+                290750,
+                291500
+              ],
+              "exported": [
+                290750,
+                291500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 17",
+              "source": [
+                290250,
+                291000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 18",
+              "source": [
+                294500,
+                295250
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 19",
+              "source": [
+                299250,
+                300000
+              ],
+              "expected": [
+                299000,
+                299750
+              ],
+              "exported": [
+                298994,
+                299744
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 20",
+              "source": [
+                301000,
+                301750
+              ],
+              "expected": [
+                300750,
+                301500
+              ],
+              "exported": [
+                300744,
+                301494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 21",
+              "source": [
+                335000,
+                335750
+              ],
+              "expected": [
+                334750,
+                335500
+              ],
+              "exported": [
+                334744,
+                335494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 22",
+              "source": [
+                371000,
+                371750
+              ],
+              "expected": [
+                370750,
+                371500
+              ],
+              "exported": [
+                370744,
+                371494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 23",
+              "source": [
+                407000,
+                407750
+              ],
+              "expected": [
+                406750,
+                407500
+              ],
+              "exported": [
+                406744,
+                407494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 24",
+              "source": [
+                440000,
+                440750
+              ],
+              "expected": [
+                439750,
+                440500
+              ],
+              "exported": [
+                439744,
+                440494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 25",
+              "source": [
+                441750,
+                442500
+              ],
+              "expected": [
+                441500,
+                442250
+              ],
+              "exported": [
+                441494,
+                442244
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 26",
+              "source": [
+                443250,
+                444000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 27",
+              "source": [
+                448000,
+                448750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 28",
+              "source": [
+                453250,
+                454000
+              ],
+              "expected": [
+                453250,
+                454000
+              ],
+              "exported": [
+                453250,
+                454000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 29",
+              "source": [
+                455000,
+                455750
+              ],
+              "expected": [
+                455000,
+                455750
+              ],
+              "exported": [
+                455000,
+                455750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 30",
+              "source": [
+                489500,
+                490250
+              ],
+              "expected": [
+                489500,
+                490250
+              ],
+              "exported": [
+                489500,
+                490250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 31",
+              "source": [
+                526000,
+                526750
+              ],
+              "expected": [
+                526000,
+                526750
+              ],
+              "exported": [
+                526000,
+                526750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 32",
+              "source": [
+                562500,
+                563250
+              ],
+              "expected": [
+                562500,
+                563250
+              ],
+              "exported": [
+                562500,
+                563250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 33",
+              "source": [
+                596000,
+                596750
+              ],
+              "expected": [
+                596000,
+                596750
+              ],
+              "exported": [
+                596000,
+                596750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 34",
+              "source": [
+                597750,
+                598500
+              ],
+              "expected": [
+                597750,
+                598500
+              ],
+              "exported": [
+                597750,
+                598500
+              ],
+              "errorMs": 0
+            }
+          ]
+        },
+        "summary": {
+          "schemaVersion": 1,
+          "kind": "transfer-summary",
+          "method": "audio",
+          "files": {
+            "sourceVideo": "audio-10min-source.mp4",
+            "sourceSubtitles": "audio-10min.srt",
+            "destinationVideo": "audio-10min-target.mp4",
+            "outputSubtitles": "audio-10min-aligned.srt"
+          },
+          "transferredCueCount": 28,
+          "sections": [
+            {
+              "source": {
+                "startMs": 0,
+                "endMs": 139920
+              },
+              "destination": {
+                "startMs": 0,
+                "endMs": 139920
+              },
+              "offsetMs": 0,
+              "anchors": 137
+            },
+            {
+              "source": {
+                "startMs": 147760,
+                "endMs": 289776
+              },
+              "destination": {
+                "startMs": 149760,
+                "endMs": 291776
+              },
+              "offsetMs": 2000,
+              "anchors": 139
+            },
+            {
+              "source": {
+                "startMs": 299008,
+                "endMs": 442912
+              },
+              "destination": {
+                "startMs": 298752,
+                "endMs": 442656
+              },
+              "offsetMs": -256,
+              "anchors": 141
+            },
+            {
+              "source": {
+                "startMs": 452992,
+                "endMs": 598912
+              },
+              "destination": {
+                "startMs": 452992,
+                "endMs": 598912
+              },
+              "offsetMs": 0,
+              "anchors": 143
+            }
+          ],
+          "skippedCues": [
+            {
+              "id": "cue-8",
+              "startMs": 140250,
+              "endMs": 141000,
+              "text": "Cue 08",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-9",
+              "startMs": 144000,
+              "endMs": 144750,
+              "text": "Cue 09",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-17",
+              "startMs": 290250,
+              "endMs": 291000,
+              "text": "Cue 17",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-18",
+              "startMs": 294500,
+              "endMs": 295250,
+              "text": "Cue 18",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-26",
+              "startMs": 443250,
+              "endMs": 444000,
+              "text": "Cue 26",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-27",
+              "startMs": 448000,
+              "endMs": 448750,
+              "text": "Cue 27",
+              "reason": "outside-matched-sections"
+            }
+          ]
+        }
+      },
+      {
+        "iteration": 1,
+        "name": "audio-10min-webm",
+        "method": "audio",
+        "sourceMs": 599000,
+        "targetMs": 599000,
+        "measuredTargetMs": 599008,
+        "sizesMiB": [
+          13.8,
+          9.8
+        ],
+        "analysisStages": [
+          "Reading source subtitles…",
+          "Decoding destination audio in chunks…",
+          "Decoding source audio in chunks…",
+          "Matching audio across cuts…",
+          "4 matched sections · 28 transferable cues"
+        ],
+        "browserVersion": "160.0.8195.19",
+        "message": "4 matched sections · 28 transferable cues",
+        "elapsedMs": 8343,
+        "memory": {
+          "baselineMiB": 388.5,
+          "peakMiB": 640.1,
+          "deltaMiB": 251.6,
+          "samples": 83,
+          "inaccessible": 0
+        },
+        "accuracy": {
+          "toleranceMs": 32,
+          "transferable": 28,
+          "correct": 28,
+          "wrongTime": 0,
+          "missed": 0,
+          "removedExported": 0,
+          "removedTotal": 6,
+          "unknownExported": [],
+          "medianErrorMs": 0,
+          "p95ErrorMs": 6,
+          "maxErrorMs": 6,
+          "cues": [
+            {
+              "text": "Cue 01",
+              "source": [
+                250,
+                1000
+              ],
+              "expected": [
+                250,
+                1000
+              ],
+              "exported": [
+                250,
+                1000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 02",
+              "source": [
+                2000,
+                2750
+              ],
+              "expected": [
+                2000,
+                2750
+              ],
+              "exported": [
+                2000,
+                2750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 03",
+              "source": [
+                35000,
+                35750
+              ],
+              "expected": [
+                35000,
+                35750
+              ],
+              "exported": [
+                35000,
+                35750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 04",
+              "source": [
+                70000,
+                70750
+              ],
+              "expected": [
+                70000,
+                70750
+              ],
+              "exported": [
+                70000,
+                70750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 05",
+              "source": [
+                105000,
+                105750
+              ],
+              "expected": [
+                105000,
+                105750
+              ],
+              "exported": [
+                105000,
+                105750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 06",
+              "source": [
+                137000,
+                137750
+              ],
+              "expected": [
+                137000,
+                137750
+              ],
+              "exported": [
+                137000,
+                137750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 07",
+              "source": [
+                138750,
+                139500
+              ],
+              "expected": [
+                138750,
+                139500
+              ],
+              "exported": [
+                138750,
+                139500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 08",
+              "source": [
+                140250,
+                141000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 09",
+              "source": [
+                144000,
+                144750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 10",
+              "source": [
+                148250,
+                149000
+              ],
+              "expected": [
+                150250,
+                151000
+              ],
+              "exported": [
+                150250,
+                151000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 11",
+              "source": [
+                150000,
+                150750
+              ],
+              "expected": [
+                152000,
+                152750
+              ],
+              "exported": [
+                152000,
+                152750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 12",
+              "source": [
+                183500,
+                184250
+              ],
+              "expected": [
+                185500,
+                186250
+              ],
+              "exported": [
+                185500,
+                186250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 13",
+              "source": [
+                219000,
+                219750
+              ],
+              "expected": [
+                221000,
+                221750
+              ],
+              "exported": [
+                221000,
+                221750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 14",
+              "source": [
+                254500,
+                255250
+              ],
+              "expected": [
+                256500,
+                257250
+              ],
+              "exported": [
+                256500,
+                257250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 15",
+              "source": [
+                287000,
+                287750
+              ],
+              "expected": [
+                289000,
+                289750
+              ],
+              "exported": [
+                289000,
+                289750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 16",
+              "source": [
+                288750,
+                289500
+              ],
+              "expected": [
+                290750,
+                291500
+              ],
+              "exported": [
+                290750,
+                291500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 17",
+              "source": [
+                290250,
+                291000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 18",
+              "source": [
+                294500,
+                295250
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 19",
+              "source": [
+                299250,
+                300000
+              ],
+              "expected": [
+                299000,
+                299750
+              ],
+              "exported": [
+                298994,
+                299744
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 20",
+              "source": [
+                301000,
+                301750
+              ],
+              "expected": [
+                300750,
+                301500
+              ],
+              "exported": [
+                300744,
+                301494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 21",
+              "source": [
+                335000,
+                335750
+              ],
+              "expected": [
+                334750,
+                335500
+              ],
+              "exported": [
+                334744,
+                335494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 22",
+              "source": [
+                371000,
+                371750
+              ],
+              "expected": [
+                370750,
+                371500
+              ],
+              "exported": [
+                370744,
+                371494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 23",
+              "source": [
+                407000,
+                407750
+              ],
+              "expected": [
+                406750,
+                407500
+              ],
+              "exported": [
+                406744,
+                407494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 24",
+              "source": [
+                440000,
+                440750
+              ],
+              "expected": [
+                439750,
+                440500
+              ],
+              "exported": [
+                439744,
+                440494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 25",
+              "source": [
+                441750,
+                442500
+              ],
+              "expected": [
+                441500,
+                442250
+              ],
+              "exported": [
+                441494,
+                442244
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 26",
+              "source": [
+                443250,
+                444000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 27",
+              "source": [
+                448000,
+                448750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 28",
+              "source": [
+                453250,
+                454000
+              ],
+              "expected": [
+                453250,
+                454000
+              ],
+              "exported": [
+                453250,
+                454000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 29",
+              "source": [
+                455000,
+                455750
+              ],
+              "expected": [
+                455000,
+                455750
+              ],
+              "exported": [
+                455000,
+                455750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 30",
+              "source": [
+                489500,
+                490250
+              ],
+              "expected": [
+                489500,
+                490250
+              ],
+              "exported": [
+                489500,
+                490250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 31",
+              "source": [
+                526000,
+                526750
+              ],
+              "expected": [
+                526000,
+                526750
+              ],
+              "exported": [
+                526000,
+                526750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 32",
+              "source": [
+                562500,
+                563250
+              ],
+              "expected": [
+                562500,
+                563250
+              ],
+              "exported": [
+                562500,
+                563250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 33",
+              "source": [
+                596000,
+                596750
+              ],
+              "expected": [
+                596000,
+                596750
+              ],
+              "exported": [
+                596000,
+                596750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 34",
+              "source": [
+                597750,
+                598500
+              ],
+              "expected": [
+                597750,
+                598500
+              ],
+              "exported": [
+                597750,
+                598500
+              ],
+              "errorMs": 0
+            }
+          ]
+        },
+        "summary": {
+          "schemaVersion": 1,
+          "kind": "transfer-summary",
+          "method": "audio",
+          "files": {
+            "sourceVideo": "audio-10min-source.webm",
+            "sourceSubtitles": "audio-10min.srt",
+            "destinationVideo": "audio-10min-target.webm",
+            "outputSubtitles": "audio-10min-aligned.srt"
+          },
+          "transferredCueCount": 28,
+          "sections": [
+            {
+              "source": {
+                "startMs": 0,
+                "endMs": 139920
+              },
+              "destination": {
+                "startMs": 0,
+                "endMs": 139920
+              },
+              "offsetMs": 0,
+              "anchors": 137
+            },
+            {
+              "source": {
+                "startMs": 147760,
+                "endMs": 289776
+              },
+              "destination": {
+                "startMs": 149760,
+                "endMs": 291776
+              },
+              "offsetMs": 2000,
+              "anchors": 139
+            },
+            {
+              "source": {
+                "startMs": 299008,
+                "endMs": 442912
+              },
+              "destination": {
+                "startMs": 298752,
+                "endMs": 442656
+              },
+              "offsetMs": -256,
+              "anchors": 141
+            },
+            {
+              "source": {
+                "startMs": 452992,
+                "endMs": 598912
+              },
+              "destination": {
+                "startMs": 452992,
+                "endMs": 598912
+              },
+              "offsetMs": 0,
+              "anchors": 143
+            }
+          ],
+          "skippedCues": [
+            {
+              "id": "cue-8",
+              "startMs": 140250,
+              "endMs": 141000,
+              "text": "Cue 08",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-9",
+              "startMs": 144000,
+              "endMs": 144750,
+              "text": "Cue 09",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-17",
+              "startMs": 290250,
+              "endMs": 291000,
+              "text": "Cue 17",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-18",
+              "startMs": 294500,
+              "endMs": 295250,
+              "text": "Cue 18",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-26",
+              "startMs": 443250,
+              "endMs": 444000,
+              "text": "Cue 26",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-27",
+              "startMs": 448000,
+              "endMs": 448750,
+              "text": "Cue 27",
+              "reason": "outside-matched-sections"
+            }
+          ]
+        }
+      },
+      {
+        "iteration": 1,
+        "name": "audio-11min-source",
+        "method": "audio",
+        "sourceMs": 660000,
+        "targetMs": 301000,
+        "measuredTargetMs": 301000,
+        "sizesMiB": [
+          0.1,
+          4.2
+        ],
+        "analysisStages": [
+          "Reading source subtitles…"
+        ],
+        "browserVersion": "160.0.8195.19",
+        "message": "Audio transfer supports up to 10 minutes and 96 MiB per video.",
+        "elapsedMs": 111,
+        "memory": {
+          "baselineMiB": 387.5,
+          "peakMiB": 389.1,
+          "deltaMiB": 1.6,
+          "samples": 2,
+          "inaccessible": 0
+        },
+        "guard": "passed"
+      },
+      {
+        "iteration": 1,
+        "name": "audio-11min-target",
+        "method": "audio",
+        "sourceMs": 300000,
+        "targetMs": 660000,
+        "measuredTargetMs": 660000,
+        "sizesMiB": [
+          4.1,
+          0.1
+        ],
+        "analysisStages": [
+          "Reading source subtitles…"
+        ],
+        "browserVersion": "160.0.8195.19",
+        "message": "Audio transfer supports up to 10 minutes and 96 MiB per video.",
+        "elapsedMs": 47,
+        "memory": {
+          "baselineMiB": 290.3,
+          "peakMiB": 290.3,
+          "deltaMiB": 0,
+          "samples": 1,
+          "inaccessible": 0
+        },
+        "guard": "passed"
+      },
+      {
+        "iteration": 2,
+        "name": "audio-5min",
+        "method": "audio",
+        "sourceMs": 300000,
+        "targetMs": 301000,
+        "measuredTargetMs": 301000,
+        "sizesMiB": [
+          4.1,
+          4.2
+        ],
+        "analysisStages": [
+          "Reading source subtitles…",
+          "Decoding destination audio in chunks…",
+          "Decoding source audio in chunks…",
+          "Matching audio across cuts…",
+          "4 matched sections · 25 transferable cues"
+        ],
+        "browserVersion": "160.0.8195.19",
+        "message": "4 matched sections · 25 transferable cues",
+        "elapsedMs": 3820,
+        "memory": {
+          "baselineMiB": 374.4,
+          "peakMiB": 607.6,
+          "deltaMiB": 233.2,
+          "samples": 38,
+          "inaccessible": 0
+        },
+        "accuracy": {
+          "toleranceMs": 32,
+          "transferable": 28,
+          "correct": 25,
+          "wrongTime": 0,
+          "missed": 3,
+          "removedExported": 0,
+          "removedTotal": 6,
+          "unknownExported": [],
+          "medianErrorMs": 0,
+          "p95ErrorMs": 8,
+          "maxErrorMs": 8,
+          "cues": [
+            {
+              "text": "Cue 01",
+              "source": [
+                250,
+                1000
+              ],
+              "expected": [
+                250,
+                1000
+              ],
+              "exported": [
+                250,
+                1000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 02",
+              "source": [
+                2000,
+                2750
+              ],
+              "expected": [
+                2000,
+                2750
+              ],
+              "exported": [
+                2000,
+                2750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 03",
+              "source": [
+                16250,
+                17000
+              ],
+              "expected": [
+                16250,
+                17000
+              ],
+              "exported": [
+                16250,
+                17000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 04",
+              "source": [
+                32500,
+                33250
+              ],
+              "expected": [
+                32500,
+                33250
+              ],
+              "exported": [
+                32500,
+                33250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 05",
+              "source": [
+                48750,
+                49500
+              ],
+              "expected": [
+                48750,
+                49500
+              ],
+              "exported": [
+                48750,
+                49500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 06",
+              "source": [
+                62000,
+                62750
+              ],
+              "expected": [
+                62000,
+                62750
+              ],
+              "exported": [
+                62000,
+                62750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 07",
+              "source": [
+                63750,
+                64500
+              ],
+              "expected": [
+                63750,
+                64500
+              ],
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 08",
+              "source": [
+                65250,
+                66000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 09",
+              "source": [
+                68500,
+                69250
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 10",
+              "source": [
+                72250,
+                73000
+              ],
+              "expected": [
+                74250,
+                75000
+              ],
+              "exported": [
+                74250,
+                75000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 11",
+              "source": [
+                74000,
+                74750
+              ],
+              "expected": [
+                76000,
+                76750
+              ],
+              "exported": [
+                76000,
+                76750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 12",
+              "source": [
+                89500,
+                90250
+              ],
+              "expected": [
+                91500,
+                92250
+              ],
+              "exported": [
+                91500,
+                92250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 13",
+              "source": [
+                107000,
+                107750
+              ],
+              "expected": [
+                109000,
+                109750
+              ],
+              "exported": [
+                109000,
+                109750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 14",
+              "source": [
+                124500,
+                125250
+              ],
+              "expected": [
+                126500,
+                127250
+              ],
+              "exported": [
+                126500,
+                127250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 15",
+              "source": [
+                139000,
+                139750
+              ],
+              "expected": [
+                141000,
+                141750
+              ],
+              "exported": [
+                141000,
+                141750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 16",
+              "source": [
+                140750,
+                141500
+              ],
+              "expected": [
+                142750,
+                143500
+              ],
+              "exported": [
+                142750,
+                143500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 17",
+              "source": [
+                142250,
+                143000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 18",
+              "source": [
+                145000,
+                145750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 19",
+              "source": [
+                148250,
+                149000
+              ],
+              "expected": [
+                147250,
+                148000
+              ],
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 20",
+              "source": [
+                150000,
+                150750
+              ],
+              "expected": [
+                149000,
+                149750
+              ],
+              "exported": [
+                148992,
+                149742
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 21",
+              "source": [
+                166000,
+                166750
+              ],
+              "expected": [
+                165000,
+                165750
+              ],
+              "exported": [
+                164992,
+                165742
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 22",
+              "source": [
+                184000,
+                184750
+              ],
+              "expected": [
+                183000,
+                183750
+              ],
+              "exported": [
+                182992,
+                183742
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 23",
+              "source": [
+                202000,
+                202750
+              ],
+              "expected": [
+                201000,
+                201750
+              ],
+              "exported": [
+                200992,
+                201742
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 24",
+              "source": [
+                217000,
+                217750
+              ],
+              "expected": [
+                216000,
+                216750
+              ],
+              "exported": [
+                215992,
+                216742
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 25",
+              "source": [
+                218750,
+                219500
+              ],
+              "expected": [
+                217750,
+                218500
+              ],
+              "exported": [
+                217742,
+                218492
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 26",
+              "source": [
+                220250,
+                221000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 27",
+              "source": [
+                223000,
+                223750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 28",
+              "source": [
+                226250,
+                227000
+              ],
+              "expected": [
+                227250,
+                228000
+              ],
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 29",
+              "source": [
+                228000,
+                228750
+              ],
+              "expected": [
+                229000,
+                229750
+              ],
+              "exported": [
+                229008,
+                229758
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 30",
+              "source": [
+                244500,
+                245250
+              ],
+              "expected": [
+                245500,
+                246250
+              ],
+              "exported": [
+                245508,
+                246258
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 31",
+              "source": [
+                263000,
+                263750
+              ],
+              "expected": [
+                264000,
+                264750
+              ],
+              "exported": [
+                264008,
+                264758
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 32",
+              "source": [
+                281500,
+                282250
+              ],
+              "expected": [
+                282500,
+                283250
+              ],
+              "exported": [
+                282508,
+                283258
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 33",
+              "source": [
+                297000,
+                297750
+              ],
+              "expected": [
+                298000,
+                298750
+              ],
+              "exported": [
+                298008,
+                298758
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 34",
+              "source": [
+                298750,
+                299500
+              ],
+              "expected": [
+                299750,
+                300500
+              ],
+              "exported": [
+                299758,
+                300508
+              ],
+              "errorMs": 8
+            }
+          ]
+        },
+        "summary": {
+          "schemaVersion": 1,
+          "kind": "transfer-summary",
+          "method": "audio",
+          "files": {
+            "sourceVideo": "audio-5min-source.mp4",
+            "sourceSubtitles": "audio-5min.srt",
+            "destinationVideo": "audio-5min-target.mp4",
+            "outputSubtitles": "audio-5min-aligned.srt"
+          },
+          "transferredCueCount": 25,
+          "sections": [
+            {
+              "source": {
+                "startMs": 0,
+                "endMs": 64496
+              },
+              "destination": {
+                "startMs": 0,
+                "endMs": 64496
+              },
+              "offsetMs": 0,
+              "anchors": 63
+            },
+            {
+              "source": {
+                "startMs": 71712,
+                "endMs": 141984
+              },
+              "destination": {
+                "startMs": 73712,
+                "endMs": 143984
+              },
+              "offsetMs": 2000,
+              "anchors": 69
+            },
+            {
+              "source": {
+                "startMs": 148480,
+                "endMs": 219920
+              },
+              "destination": {
+                "startMs": 147472,
+                "endMs": 218912
+              },
+              "offsetMs": -1008,
+              "anchors": 70
+            },
+            {
+              "source": {
+                "startMs": 226320,
+                "endMs": 299904
+              },
+              "destination": {
+                "startMs": 227328,
+                "endMs": 300912
+              },
+              "offsetMs": 1008,
+              "anchors": 72
+            }
+          ],
+          "skippedCues": [
+            {
+              "id": "cue-7",
+              "startMs": 63750,
+              "endMs": 64500,
+              "text": "Cue 07",
+              "reason": "crosses-section-boundary"
+            },
+            {
+              "id": "cue-8",
+              "startMs": 65250,
+              "endMs": 66000,
+              "text": "Cue 08",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-9",
+              "startMs": 68500,
+              "endMs": 69250,
+              "text": "Cue 09",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-17",
+              "startMs": 142250,
+              "endMs": 143000,
+              "text": "Cue 17",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-18",
+              "startMs": 145000,
+              "endMs": 145750,
+              "text": "Cue 18",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-19",
+              "startMs": 148250,
+              "endMs": 149000,
+              "text": "Cue 19",
+              "reason": "crosses-section-boundary"
+            },
+            {
+              "id": "cue-26",
+              "startMs": 220250,
+              "endMs": 221000,
+              "text": "Cue 26",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-27",
+              "startMs": 223000,
+              "endMs": 223750,
+              "text": "Cue 27",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-28",
+              "startMs": 226250,
+              "endMs": 227000,
+              "text": "Cue 28",
+              "reason": "crosses-section-boundary"
+            }
+          ]
+        }
+      },
+      {
+        "iteration": 2,
+        "name": "audio-10min",
+        "method": "audio",
+        "sourceMs": 599000,
+        "targetMs": 599000,
+        "measuredTargetMs": 599000,
+        "sizesMiB": [
+          8.2,
+          8.3
+        ],
+        "analysisStages": [
+          "Reading source subtitles…",
+          "Decoding destination audio in chunks…",
+          "Decoding source audio in chunks…",
+          "Matching audio across cuts…",
+          "4 matched sections · 28 transferable cues"
+        ],
+        "browserVersion": "160.0.8195.19",
+        "message": "4 matched sections · 28 transferable cues",
+        "elapsedMs": 6332,
+        "memory": {
+          "baselineMiB": 385,
+          "peakMiB": 607.2,
+          "deltaMiB": 222.2,
+          "samples": 63,
+          "inaccessible": 0
+        },
+        "accuracy": {
+          "toleranceMs": 32,
+          "transferable": 28,
+          "correct": 28,
+          "wrongTime": 0,
+          "missed": 0,
+          "removedExported": 0,
+          "removedTotal": 6,
+          "unknownExported": [],
+          "medianErrorMs": 0,
+          "p95ErrorMs": 6,
+          "maxErrorMs": 6,
+          "cues": [
+            {
+              "text": "Cue 01",
+              "source": [
+                250,
+                1000
+              ],
+              "expected": [
+                250,
+                1000
+              ],
+              "exported": [
+                250,
+                1000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 02",
+              "source": [
+                2000,
+                2750
+              ],
+              "expected": [
+                2000,
+                2750
+              ],
+              "exported": [
+                2000,
+                2750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 03",
+              "source": [
+                35000,
+                35750
+              ],
+              "expected": [
+                35000,
+                35750
+              ],
+              "exported": [
+                35000,
+                35750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 04",
+              "source": [
+                70000,
+                70750
+              ],
+              "expected": [
+                70000,
+                70750
+              ],
+              "exported": [
+                70000,
+                70750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 05",
+              "source": [
+                105000,
+                105750
+              ],
+              "expected": [
+                105000,
+                105750
+              ],
+              "exported": [
+                105000,
+                105750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 06",
+              "source": [
+                137000,
+                137750
+              ],
+              "expected": [
+                137000,
+                137750
+              ],
+              "exported": [
+                137000,
+                137750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 07",
+              "source": [
+                138750,
+                139500
+              ],
+              "expected": [
+                138750,
+                139500
+              ],
+              "exported": [
+                138750,
+                139500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 08",
+              "source": [
+                140250,
+                141000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 09",
+              "source": [
+                144000,
+                144750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 10",
+              "source": [
+                148250,
+                149000
+              ],
+              "expected": [
+                150250,
+                151000
+              ],
+              "exported": [
+                150250,
+                151000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 11",
+              "source": [
+                150000,
+                150750
+              ],
+              "expected": [
+                152000,
+                152750
+              ],
+              "exported": [
+                152000,
+                152750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 12",
+              "source": [
+                183500,
+                184250
+              ],
+              "expected": [
+                185500,
+                186250
+              ],
+              "exported": [
+                185500,
+                186250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 13",
+              "source": [
+                219000,
+                219750
+              ],
+              "expected": [
+                221000,
+                221750
+              ],
+              "exported": [
+                221000,
+                221750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 14",
+              "source": [
+                254500,
+                255250
+              ],
+              "expected": [
+                256500,
+                257250
+              ],
+              "exported": [
+                256500,
+                257250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 15",
+              "source": [
+                287000,
+                287750
+              ],
+              "expected": [
+                289000,
+                289750
+              ],
+              "exported": [
+                289000,
+                289750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 16",
+              "source": [
+                288750,
+                289500
+              ],
+              "expected": [
+                290750,
+                291500
+              ],
+              "exported": [
+                290750,
+                291500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 17",
+              "source": [
+                290250,
+                291000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 18",
+              "source": [
+                294500,
+                295250
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 19",
+              "source": [
+                299250,
+                300000
+              ],
+              "expected": [
+                299000,
+                299750
+              ],
+              "exported": [
+                298994,
+                299744
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 20",
+              "source": [
+                301000,
+                301750
+              ],
+              "expected": [
+                300750,
+                301500
+              ],
+              "exported": [
+                300744,
+                301494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 21",
+              "source": [
+                335000,
+                335750
+              ],
+              "expected": [
+                334750,
+                335500
+              ],
+              "exported": [
+                334744,
+                335494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 22",
+              "source": [
+                371000,
+                371750
+              ],
+              "expected": [
+                370750,
+                371500
+              ],
+              "exported": [
+                370744,
+                371494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 23",
+              "source": [
+                407000,
+                407750
+              ],
+              "expected": [
+                406750,
+                407500
+              ],
+              "exported": [
+                406744,
+                407494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 24",
+              "source": [
+                440000,
+                440750
+              ],
+              "expected": [
+                439750,
+                440500
+              ],
+              "exported": [
+                439744,
+                440494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 25",
+              "source": [
+                441750,
+                442500
+              ],
+              "expected": [
+                441500,
+                442250
+              ],
+              "exported": [
+                441494,
+                442244
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 26",
+              "source": [
+                443250,
+                444000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 27",
+              "source": [
+                448000,
+                448750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 28",
+              "source": [
+                453250,
+                454000
+              ],
+              "expected": [
+                453250,
+                454000
+              ],
+              "exported": [
+                453250,
+                454000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 29",
+              "source": [
+                455000,
+                455750
+              ],
+              "expected": [
+                455000,
+                455750
+              ],
+              "exported": [
+                455000,
+                455750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 30",
+              "source": [
+                489500,
+                490250
+              ],
+              "expected": [
+                489500,
+                490250
+              ],
+              "exported": [
+                489500,
+                490250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 31",
+              "source": [
+                526000,
+                526750
+              ],
+              "expected": [
+                526000,
+                526750
+              ],
+              "exported": [
+                526000,
+                526750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 32",
+              "source": [
+                562500,
+                563250
+              ],
+              "expected": [
+                562500,
+                563250
+              ],
+              "exported": [
+                562500,
+                563250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 33",
+              "source": [
+                596000,
+                596750
+              ],
+              "expected": [
+                596000,
+                596750
+              ],
+              "exported": [
+                596000,
+                596750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 34",
+              "source": [
+                597750,
+                598500
+              ],
+              "expected": [
+                597750,
+                598500
+              ],
+              "exported": [
+                597750,
+                598500
+              ],
+              "errorMs": 0
+            }
+          ]
+        },
+        "summary": {
+          "schemaVersion": 1,
+          "kind": "transfer-summary",
+          "method": "audio",
+          "files": {
+            "sourceVideo": "audio-10min-source.mp4",
+            "sourceSubtitles": "audio-10min.srt",
+            "destinationVideo": "audio-10min-target.mp4",
+            "outputSubtitles": "audio-10min-aligned.srt"
+          },
+          "transferredCueCount": 28,
+          "sections": [
+            {
+              "source": {
+                "startMs": 0,
+                "endMs": 139920
+              },
+              "destination": {
+                "startMs": 0,
+                "endMs": 139920
+              },
+              "offsetMs": 0,
+              "anchors": 137
+            },
+            {
+              "source": {
+                "startMs": 147760,
+                "endMs": 289776
+              },
+              "destination": {
+                "startMs": 149760,
+                "endMs": 291776
+              },
+              "offsetMs": 2000,
+              "anchors": 139
+            },
+            {
+              "source": {
+                "startMs": 299008,
+                "endMs": 442912
+              },
+              "destination": {
+                "startMs": 298752,
+                "endMs": 442656
+              },
+              "offsetMs": -256,
+              "anchors": 141
+            },
+            {
+              "source": {
+                "startMs": 452992,
+                "endMs": 598912
+              },
+              "destination": {
+                "startMs": 452992,
+                "endMs": 598912
+              },
+              "offsetMs": 0,
+              "anchors": 143
+            }
+          ],
+          "skippedCues": [
+            {
+              "id": "cue-8",
+              "startMs": 140250,
+              "endMs": 141000,
+              "text": "Cue 08",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-9",
+              "startMs": 144000,
+              "endMs": 144750,
+              "text": "Cue 09",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-17",
+              "startMs": 290250,
+              "endMs": 291000,
+              "text": "Cue 17",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-18",
+              "startMs": 294500,
+              "endMs": 295250,
+              "text": "Cue 18",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-26",
+              "startMs": 443250,
+              "endMs": 444000,
+              "text": "Cue 26",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-27",
+              "startMs": 448000,
+              "endMs": 448750,
+              "text": "Cue 27",
+              "reason": "outside-matched-sections"
+            }
+          ]
+        }
+      },
+      {
+        "iteration": 2,
+        "name": "audio-10min-webm",
+        "method": "audio",
+        "sourceMs": 599000,
+        "targetMs": 599000,
+        "measuredTargetMs": 599008,
+        "sizesMiB": [
+          13.8,
+          9.8
+        ],
+        "analysisStages": [
+          "Reading source subtitles…",
+          "Decoding destination audio in chunks…",
+          "Decoding source audio in chunks…",
+          "Matching audio across cuts…",
+          "4 matched sections · 28 transferable cues"
+        ],
+        "browserVersion": "160.0.8195.19",
+        "message": "4 matched sections · 28 transferable cues",
+        "elapsedMs": 8846,
+        "memory": {
+          "baselineMiB": 385.1,
+          "peakMiB": 657.3,
+          "deltaMiB": 272.2,
+          "samples": 88,
+          "inaccessible": 0
+        },
+        "accuracy": {
+          "toleranceMs": 32,
+          "transferable": 28,
+          "correct": 28,
+          "wrongTime": 0,
+          "missed": 0,
+          "removedExported": 0,
+          "removedTotal": 6,
+          "unknownExported": [],
+          "medianErrorMs": 0,
+          "p95ErrorMs": 6,
+          "maxErrorMs": 6,
+          "cues": [
+            {
+              "text": "Cue 01",
+              "source": [
+                250,
+                1000
+              ],
+              "expected": [
+                250,
+                1000
+              ],
+              "exported": [
+                250,
+                1000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 02",
+              "source": [
+                2000,
+                2750
+              ],
+              "expected": [
+                2000,
+                2750
+              ],
+              "exported": [
+                2000,
+                2750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 03",
+              "source": [
+                35000,
+                35750
+              ],
+              "expected": [
+                35000,
+                35750
+              ],
+              "exported": [
+                35000,
+                35750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 04",
+              "source": [
+                70000,
+                70750
+              ],
+              "expected": [
+                70000,
+                70750
+              ],
+              "exported": [
+                70000,
+                70750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 05",
+              "source": [
+                105000,
+                105750
+              ],
+              "expected": [
+                105000,
+                105750
+              ],
+              "exported": [
+                105000,
+                105750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 06",
+              "source": [
+                137000,
+                137750
+              ],
+              "expected": [
+                137000,
+                137750
+              ],
+              "exported": [
+                137000,
+                137750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 07",
+              "source": [
+                138750,
+                139500
+              ],
+              "expected": [
+                138750,
+                139500
+              ],
+              "exported": [
+                138750,
+                139500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 08",
+              "source": [
+                140250,
+                141000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 09",
+              "source": [
+                144000,
+                144750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 10",
+              "source": [
+                148250,
+                149000
+              ],
+              "expected": [
+                150250,
+                151000
+              ],
+              "exported": [
+                150250,
+                151000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 11",
+              "source": [
+                150000,
+                150750
+              ],
+              "expected": [
+                152000,
+                152750
+              ],
+              "exported": [
+                152000,
+                152750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 12",
+              "source": [
+                183500,
+                184250
+              ],
+              "expected": [
+                185500,
+                186250
+              ],
+              "exported": [
+                185500,
+                186250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 13",
+              "source": [
+                219000,
+                219750
+              ],
+              "expected": [
+                221000,
+                221750
+              ],
+              "exported": [
+                221000,
+                221750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 14",
+              "source": [
+                254500,
+                255250
+              ],
+              "expected": [
+                256500,
+                257250
+              ],
+              "exported": [
+                256500,
+                257250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 15",
+              "source": [
+                287000,
+                287750
+              ],
+              "expected": [
+                289000,
+                289750
+              ],
+              "exported": [
+                289000,
+                289750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 16",
+              "source": [
+                288750,
+                289500
+              ],
+              "expected": [
+                290750,
+                291500
+              ],
+              "exported": [
+                290750,
+                291500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 17",
+              "source": [
+                290250,
+                291000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 18",
+              "source": [
+                294500,
+                295250
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 19",
+              "source": [
+                299250,
+                300000
+              ],
+              "expected": [
+                299000,
+                299750
+              ],
+              "exported": [
+                298994,
+                299744
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 20",
+              "source": [
+                301000,
+                301750
+              ],
+              "expected": [
+                300750,
+                301500
+              ],
+              "exported": [
+                300744,
+                301494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 21",
+              "source": [
+                335000,
+                335750
+              ],
+              "expected": [
+                334750,
+                335500
+              ],
+              "exported": [
+                334744,
+                335494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 22",
+              "source": [
+                371000,
+                371750
+              ],
+              "expected": [
+                370750,
+                371500
+              ],
+              "exported": [
+                370744,
+                371494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 23",
+              "source": [
+                407000,
+                407750
+              ],
+              "expected": [
+                406750,
+                407500
+              ],
+              "exported": [
+                406744,
+                407494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 24",
+              "source": [
+                440000,
+                440750
+              ],
+              "expected": [
+                439750,
+                440500
+              ],
+              "exported": [
+                439744,
+                440494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 25",
+              "source": [
+                441750,
+                442500
+              ],
+              "expected": [
+                441500,
+                442250
+              ],
+              "exported": [
+                441494,
+                442244
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 26",
+              "source": [
+                443250,
+                444000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 27",
+              "source": [
+                448000,
+                448750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 28",
+              "source": [
+                453250,
+                454000
+              ],
+              "expected": [
+                453250,
+                454000
+              ],
+              "exported": [
+                453250,
+                454000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 29",
+              "source": [
+                455000,
+                455750
+              ],
+              "expected": [
+                455000,
+                455750
+              ],
+              "exported": [
+                455000,
+                455750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 30",
+              "source": [
+                489500,
+                490250
+              ],
+              "expected": [
+                489500,
+                490250
+              ],
+              "exported": [
+                489500,
+                490250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 31",
+              "source": [
+                526000,
+                526750
+              ],
+              "expected": [
+                526000,
+                526750
+              ],
+              "exported": [
+                526000,
+                526750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 32",
+              "source": [
+                562500,
+                563250
+              ],
+              "expected": [
+                562500,
+                563250
+              ],
+              "exported": [
+                562500,
+                563250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 33",
+              "source": [
+                596000,
+                596750
+              ],
+              "expected": [
+                596000,
+                596750
+              ],
+              "exported": [
+                596000,
+                596750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 34",
+              "source": [
+                597750,
+                598500
+              ],
+              "expected": [
+                597750,
+                598500
+              ],
+              "exported": [
+                597750,
+                598500
+              ],
+              "errorMs": 0
+            }
+          ]
+        },
+        "summary": {
+          "schemaVersion": 1,
+          "kind": "transfer-summary",
+          "method": "audio",
+          "files": {
+            "sourceVideo": "audio-10min-source.webm",
+            "sourceSubtitles": "audio-10min.srt",
+            "destinationVideo": "audio-10min-target.webm",
+            "outputSubtitles": "audio-10min-aligned.srt"
+          },
+          "transferredCueCount": 28,
+          "sections": [
+            {
+              "source": {
+                "startMs": 0,
+                "endMs": 139920
+              },
+              "destination": {
+                "startMs": 0,
+                "endMs": 139920
+              },
+              "offsetMs": 0,
+              "anchors": 137
+            },
+            {
+              "source": {
+                "startMs": 147760,
+                "endMs": 289776
+              },
+              "destination": {
+                "startMs": 149760,
+                "endMs": 291776
+              },
+              "offsetMs": 2000,
+              "anchors": 139
+            },
+            {
+              "source": {
+                "startMs": 299008,
+                "endMs": 442912
+              },
+              "destination": {
+                "startMs": 298752,
+                "endMs": 442656
+              },
+              "offsetMs": -256,
+              "anchors": 141
+            },
+            {
+              "source": {
+                "startMs": 452992,
+                "endMs": 598912
+              },
+              "destination": {
+                "startMs": 452992,
+                "endMs": 598912
+              },
+              "offsetMs": 0,
+              "anchors": 143
+            }
+          ],
+          "skippedCues": [
+            {
+              "id": "cue-8",
+              "startMs": 140250,
+              "endMs": 141000,
+              "text": "Cue 08",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-9",
+              "startMs": 144000,
+              "endMs": 144750,
+              "text": "Cue 09",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-17",
+              "startMs": 290250,
+              "endMs": 291000,
+              "text": "Cue 17",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-18",
+              "startMs": 294500,
+              "endMs": 295250,
+              "text": "Cue 18",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-26",
+              "startMs": 443250,
+              "endMs": 444000,
+              "text": "Cue 26",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-27",
+              "startMs": 448000,
+              "endMs": 448750,
+              "text": "Cue 27",
+              "reason": "outside-matched-sections"
+            }
+          ]
+        }
+      },
+      {
+        "iteration": 3,
+        "name": "audio-5min",
+        "method": "audio",
+        "sourceMs": 300000,
+        "targetMs": 301000,
+        "measuredTargetMs": 301000,
+        "sizesMiB": [
+          4.1,
+          4.2
+        ],
+        "analysisStages": [
+          "Reading source subtitles…",
+          "Decoding destination audio in chunks…",
+          "Decoding source audio in chunks…",
+          "Matching audio across cuts…",
+          "4 matched sections · 25 transferable cues"
+        ],
+        "browserVersion": "160.0.8195.19",
+        "message": "4 matched sections · 25 transferable cues",
+        "elapsedMs": 3829,
+        "memory": {
+          "baselineMiB": 382.9,
+          "peakMiB": 619.3,
+          "deltaMiB": 236.4,
+          "samples": 38,
+          "inaccessible": 0
+        },
+        "accuracy": {
+          "toleranceMs": 32,
+          "transferable": 28,
+          "correct": 25,
+          "wrongTime": 0,
+          "missed": 3,
+          "removedExported": 0,
+          "removedTotal": 6,
+          "unknownExported": [],
+          "medianErrorMs": 0,
+          "p95ErrorMs": 8,
+          "maxErrorMs": 8,
+          "cues": [
+            {
+              "text": "Cue 01",
+              "source": [
+                250,
+                1000
+              ],
+              "expected": [
+                250,
+                1000
+              ],
+              "exported": [
+                250,
+                1000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 02",
+              "source": [
+                2000,
+                2750
+              ],
+              "expected": [
+                2000,
+                2750
+              ],
+              "exported": [
+                2000,
+                2750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 03",
+              "source": [
+                16250,
+                17000
+              ],
+              "expected": [
+                16250,
+                17000
+              ],
+              "exported": [
+                16250,
+                17000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 04",
+              "source": [
+                32500,
+                33250
+              ],
+              "expected": [
+                32500,
+                33250
+              ],
+              "exported": [
+                32500,
+                33250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 05",
+              "source": [
+                48750,
+                49500
+              ],
+              "expected": [
+                48750,
+                49500
+              ],
+              "exported": [
+                48750,
+                49500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 06",
+              "source": [
+                62000,
+                62750
+              ],
+              "expected": [
+                62000,
+                62750
+              ],
+              "exported": [
+                62000,
+                62750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 07",
+              "source": [
+                63750,
+                64500
+              ],
+              "expected": [
+                63750,
+                64500
+              ],
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 08",
+              "source": [
+                65250,
+                66000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 09",
+              "source": [
+                68500,
+                69250
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 10",
+              "source": [
+                72250,
+                73000
+              ],
+              "expected": [
+                74250,
+                75000
+              ],
+              "exported": [
+                74250,
+                75000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 11",
+              "source": [
+                74000,
+                74750
+              ],
+              "expected": [
+                76000,
+                76750
+              ],
+              "exported": [
+                76000,
+                76750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 12",
+              "source": [
+                89500,
+                90250
+              ],
+              "expected": [
+                91500,
+                92250
+              ],
+              "exported": [
+                91500,
+                92250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 13",
+              "source": [
+                107000,
+                107750
+              ],
+              "expected": [
+                109000,
+                109750
+              ],
+              "exported": [
+                109000,
+                109750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 14",
+              "source": [
+                124500,
+                125250
+              ],
+              "expected": [
+                126500,
+                127250
+              ],
+              "exported": [
+                126500,
+                127250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 15",
+              "source": [
+                139000,
+                139750
+              ],
+              "expected": [
+                141000,
+                141750
+              ],
+              "exported": [
+                141000,
+                141750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 16",
+              "source": [
+                140750,
+                141500
+              ],
+              "expected": [
+                142750,
+                143500
+              ],
+              "exported": [
+                142750,
+                143500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 17",
+              "source": [
+                142250,
+                143000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 18",
+              "source": [
+                145000,
+                145750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 19",
+              "source": [
+                148250,
+                149000
+              ],
+              "expected": [
+                147250,
+                148000
+              ],
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 20",
+              "source": [
+                150000,
+                150750
+              ],
+              "expected": [
+                149000,
+                149750
+              ],
+              "exported": [
+                148992,
+                149742
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 21",
+              "source": [
+                166000,
+                166750
+              ],
+              "expected": [
+                165000,
+                165750
+              ],
+              "exported": [
+                164992,
+                165742
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 22",
+              "source": [
+                184000,
+                184750
+              ],
+              "expected": [
+                183000,
+                183750
+              ],
+              "exported": [
+                182992,
+                183742
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 23",
+              "source": [
+                202000,
+                202750
+              ],
+              "expected": [
+                201000,
+                201750
+              ],
+              "exported": [
+                200992,
+                201742
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 24",
+              "source": [
+                217000,
+                217750
+              ],
+              "expected": [
+                216000,
+                216750
+              ],
+              "exported": [
+                215992,
+                216742
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 25",
+              "source": [
+                218750,
+                219500
+              ],
+              "expected": [
+                217750,
+                218500
+              ],
+              "exported": [
+                217742,
+                218492
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 26",
+              "source": [
+                220250,
+                221000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 27",
+              "source": [
+                223000,
+                223750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 28",
+              "source": [
+                226250,
+                227000
+              ],
+              "expected": [
+                227250,
+                228000
+              ],
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 29",
+              "source": [
+                228000,
+                228750
+              ],
+              "expected": [
+                229000,
+                229750
+              ],
+              "exported": [
+                229008,
+                229758
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 30",
+              "source": [
+                244500,
+                245250
+              ],
+              "expected": [
+                245500,
+                246250
+              ],
+              "exported": [
+                245508,
+                246258
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 31",
+              "source": [
+                263000,
+                263750
+              ],
+              "expected": [
+                264000,
+                264750
+              ],
+              "exported": [
+                264008,
+                264758
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 32",
+              "source": [
+                281500,
+                282250
+              ],
+              "expected": [
+                282500,
+                283250
+              ],
+              "exported": [
+                282508,
+                283258
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 33",
+              "source": [
+                297000,
+                297750
+              ],
+              "expected": [
+                298000,
+                298750
+              ],
+              "exported": [
+                298008,
+                298758
+              ],
+              "errorMs": 8
+            },
+            {
+              "text": "Cue 34",
+              "source": [
+                298750,
+                299500
+              ],
+              "expected": [
+                299750,
+                300500
+              ],
+              "exported": [
+                299758,
+                300508
+              ],
+              "errorMs": 8
+            }
+          ]
+        },
+        "summary": {
+          "schemaVersion": 1,
+          "kind": "transfer-summary",
+          "method": "audio",
+          "files": {
+            "sourceVideo": "audio-5min-source.mp4",
+            "sourceSubtitles": "audio-5min.srt",
+            "destinationVideo": "audio-5min-target.mp4",
+            "outputSubtitles": "audio-5min-aligned.srt"
+          },
+          "transferredCueCount": 25,
+          "sections": [
+            {
+              "source": {
+                "startMs": 0,
+                "endMs": 64496
+              },
+              "destination": {
+                "startMs": 0,
+                "endMs": 64496
+              },
+              "offsetMs": 0,
+              "anchors": 63
+            },
+            {
+              "source": {
+                "startMs": 71712,
+                "endMs": 141984
+              },
+              "destination": {
+                "startMs": 73712,
+                "endMs": 143984
+              },
+              "offsetMs": 2000,
+              "anchors": 69
+            },
+            {
+              "source": {
+                "startMs": 148480,
+                "endMs": 219920
+              },
+              "destination": {
+                "startMs": 147472,
+                "endMs": 218912
+              },
+              "offsetMs": -1008,
+              "anchors": 70
+            },
+            {
+              "source": {
+                "startMs": 226320,
+                "endMs": 299904
+              },
+              "destination": {
+                "startMs": 227328,
+                "endMs": 300912
+              },
+              "offsetMs": 1008,
+              "anchors": 72
+            }
+          ],
+          "skippedCues": [
+            {
+              "id": "cue-7",
+              "startMs": 63750,
+              "endMs": 64500,
+              "text": "Cue 07",
+              "reason": "crosses-section-boundary"
+            },
+            {
+              "id": "cue-8",
+              "startMs": 65250,
+              "endMs": 66000,
+              "text": "Cue 08",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-9",
+              "startMs": 68500,
+              "endMs": 69250,
+              "text": "Cue 09",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-17",
+              "startMs": 142250,
+              "endMs": 143000,
+              "text": "Cue 17",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-18",
+              "startMs": 145000,
+              "endMs": 145750,
+              "text": "Cue 18",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-19",
+              "startMs": 148250,
+              "endMs": 149000,
+              "text": "Cue 19",
+              "reason": "crosses-section-boundary"
+            },
+            {
+              "id": "cue-26",
+              "startMs": 220250,
+              "endMs": 221000,
+              "text": "Cue 26",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-27",
+              "startMs": 223000,
+              "endMs": 223750,
+              "text": "Cue 27",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-28",
+              "startMs": 226250,
+              "endMs": 227000,
+              "text": "Cue 28",
+              "reason": "crosses-section-boundary"
+            }
+          ]
+        }
+      },
+      {
+        "iteration": 3,
+        "name": "audio-10min",
+        "method": "audio",
+        "sourceMs": 599000,
+        "targetMs": 599000,
+        "measuredTargetMs": 599000,
+        "sizesMiB": [
+          8.2,
+          8.3
+        ],
+        "analysisStages": [
+          "Reading source subtitles…",
+          "Decoding destination audio in chunks…",
+          "Decoding source audio in chunks…",
+          "Matching audio across cuts…",
+          "4 matched sections · 28 transferable cues"
+        ],
+        "browserVersion": "160.0.8195.19",
+        "message": "4 matched sections · 28 transferable cues",
+        "elapsedMs": 6336,
+        "memory": {
+          "baselineMiB": 385.1,
+          "peakMiB": 612.5,
+          "deltaMiB": 227.4,
+          "samples": 63,
+          "inaccessible": 0
+        },
+        "accuracy": {
+          "toleranceMs": 32,
+          "transferable": 28,
+          "correct": 28,
+          "wrongTime": 0,
+          "missed": 0,
+          "removedExported": 0,
+          "removedTotal": 6,
+          "unknownExported": [],
+          "medianErrorMs": 0,
+          "p95ErrorMs": 6,
+          "maxErrorMs": 6,
+          "cues": [
+            {
+              "text": "Cue 01",
+              "source": [
+                250,
+                1000
+              ],
+              "expected": [
+                250,
+                1000
+              ],
+              "exported": [
+                250,
+                1000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 02",
+              "source": [
+                2000,
+                2750
+              ],
+              "expected": [
+                2000,
+                2750
+              ],
+              "exported": [
+                2000,
+                2750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 03",
+              "source": [
+                35000,
+                35750
+              ],
+              "expected": [
+                35000,
+                35750
+              ],
+              "exported": [
+                35000,
+                35750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 04",
+              "source": [
+                70000,
+                70750
+              ],
+              "expected": [
+                70000,
+                70750
+              ],
+              "exported": [
+                70000,
+                70750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 05",
+              "source": [
+                105000,
+                105750
+              ],
+              "expected": [
+                105000,
+                105750
+              ],
+              "exported": [
+                105000,
+                105750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 06",
+              "source": [
+                137000,
+                137750
+              ],
+              "expected": [
+                137000,
+                137750
+              ],
+              "exported": [
+                137000,
+                137750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 07",
+              "source": [
+                138750,
+                139500
+              ],
+              "expected": [
+                138750,
+                139500
+              ],
+              "exported": [
+                138750,
+                139500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 08",
+              "source": [
+                140250,
+                141000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 09",
+              "source": [
+                144000,
+                144750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 10",
+              "source": [
+                148250,
+                149000
+              ],
+              "expected": [
+                150250,
+                151000
+              ],
+              "exported": [
+                150250,
+                151000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 11",
+              "source": [
+                150000,
+                150750
+              ],
+              "expected": [
+                152000,
+                152750
+              ],
+              "exported": [
+                152000,
+                152750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 12",
+              "source": [
+                183500,
+                184250
+              ],
+              "expected": [
+                185500,
+                186250
+              ],
+              "exported": [
+                185500,
+                186250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 13",
+              "source": [
+                219000,
+                219750
+              ],
+              "expected": [
+                221000,
+                221750
+              ],
+              "exported": [
+                221000,
+                221750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 14",
+              "source": [
+                254500,
+                255250
+              ],
+              "expected": [
+                256500,
+                257250
+              ],
+              "exported": [
+                256500,
+                257250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 15",
+              "source": [
+                287000,
+                287750
+              ],
+              "expected": [
+                289000,
+                289750
+              ],
+              "exported": [
+                289000,
+                289750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 16",
+              "source": [
+                288750,
+                289500
+              ],
+              "expected": [
+                290750,
+                291500
+              ],
+              "exported": [
+                290750,
+                291500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 17",
+              "source": [
+                290250,
+                291000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 18",
+              "source": [
+                294500,
+                295250
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 19",
+              "source": [
+                299250,
+                300000
+              ],
+              "expected": [
+                299000,
+                299750
+              ],
+              "exported": [
+                298994,
+                299744
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 20",
+              "source": [
+                301000,
+                301750
+              ],
+              "expected": [
+                300750,
+                301500
+              ],
+              "exported": [
+                300744,
+                301494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 21",
+              "source": [
+                335000,
+                335750
+              ],
+              "expected": [
+                334750,
+                335500
+              ],
+              "exported": [
+                334744,
+                335494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 22",
+              "source": [
+                371000,
+                371750
+              ],
+              "expected": [
+                370750,
+                371500
+              ],
+              "exported": [
+                370744,
+                371494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 23",
+              "source": [
+                407000,
+                407750
+              ],
+              "expected": [
+                406750,
+                407500
+              ],
+              "exported": [
+                406744,
+                407494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 24",
+              "source": [
+                440000,
+                440750
+              ],
+              "expected": [
+                439750,
+                440500
+              ],
+              "exported": [
+                439744,
+                440494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 25",
+              "source": [
+                441750,
+                442500
+              ],
+              "expected": [
+                441500,
+                442250
+              ],
+              "exported": [
+                441494,
+                442244
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 26",
+              "source": [
+                443250,
+                444000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 27",
+              "source": [
+                448000,
+                448750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 28",
+              "source": [
+                453250,
+                454000
+              ],
+              "expected": [
+                453250,
+                454000
+              ],
+              "exported": [
+                453250,
+                454000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 29",
+              "source": [
+                455000,
+                455750
+              ],
+              "expected": [
+                455000,
+                455750
+              ],
+              "exported": [
+                455000,
+                455750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 30",
+              "source": [
+                489500,
+                490250
+              ],
+              "expected": [
+                489500,
+                490250
+              ],
+              "exported": [
+                489500,
+                490250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 31",
+              "source": [
+                526000,
+                526750
+              ],
+              "expected": [
+                526000,
+                526750
+              ],
+              "exported": [
+                526000,
+                526750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 32",
+              "source": [
+                562500,
+                563250
+              ],
+              "expected": [
+                562500,
+                563250
+              ],
+              "exported": [
+                562500,
+                563250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 33",
+              "source": [
+                596000,
+                596750
+              ],
+              "expected": [
+                596000,
+                596750
+              ],
+              "exported": [
+                596000,
+                596750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 34",
+              "source": [
+                597750,
+                598500
+              ],
+              "expected": [
+                597750,
+                598500
+              ],
+              "exported": [
+                597750,
+                598500
+              ],
+              "errorMs": 0
+            }
+          ]
+        },
+        "summary": {
+          "schemaVersion": 1,
+          "kind": "transfer-summary",
+          "method": "audio",
+          "files": {
+            "sourceVideo": "audio-10min-source.mp4",
+            "sourceSubtitles": "audio-10min.srt",
+            "destinationVideo": "audio-10min-target.mp4",
+            "outputSubtitles": "audio-10min-aligned.srt"
+          },
+          "transferredCueCount": 28,
+          "sections": [
+            {
+              "source": {
+                "startMs": 0,
+                "endMs": 139920
+              },
+              "destination": {
+                "startMs": 0,
+                "endMs": 139920
+              },
+              "offsetMs": 0,
+              "anchors": 137
+            },
+            {
+              "source": {
+                "startMs": 147760,
+                "endMs": 289776
+              },
+              "destination": {
+                "startMs": 149760,
+                "endMs": 291776
+              },
+              "offsetMs": 2000,
+              "anchors": 139
+            },
+            {
+              "source": {
+                "startMs": 299008,
+                "endMs": 442912
+              },
+              "destination": {
+                "startMs": 298752,
+                "endMs": 442656
+              },
+              "offsetMs": -256,
+              "anchors": 141
+            },
+            {
+              "source": {
+                "startMs": 452992,
+                "endMs": 598912
+              },
+              "destination": {
+                "startMs": 452992,
+                "endMs": 598912
+              },
+              "offsetMs": 0,
+              "anchors": 143
+            }
+          ],
+          "skippedCues": [
+            {
+              "id": "cue-8",
+              "startMs": 140250,
+              "endMs": 141000,
+              "text": "Cue 08",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-9",
+              "startMs": 144000,
+              "endMs": 144750,
+              "text": "Cue 09",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-17",
+              "startMs": 290250,
+              "endMs": 291000,
+              "text": "Cue 17",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-18",
+              "startMs": 294500,
+              "endMs": 295250,
+              "text": "Cue 18",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-26",
+              "startMs": 443250,
+              "endMs": 444000,
+              "text": "Cue 26",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-27",
+              "startMs": 448000,
+              "endMs": 448750,
+              "text": "Cue 27",
+              "reason": "outside-matched-sections"
+            }
+          ]
+        }
+      },
+      {
+        "iteration": 3,
+        "name": "audio-10min-webm",
+        "method": "audio",
+        "sourceMs": 599000,
+        "targetMs": 599000,
+        "measuredTargetMs": 599008,
+        "sizesMiB": [
+          13.8,
+          9.8
+        ],
+        "analysisStages": [
+          "Reading source subtitles…",
+          "Decoding destination audio in chunks…",
+          "Decoding source audio in chunks…",
+          "Matching audio across cuts…",
+          "4 matched sections · 28 transferable cues"
+        ],
+        "browserVersion": "160.0.8195.19",
+        "message": "4 matched sections · 28 transferable cues",
+        "elapsedMs": 8349,
+        "memory": {
+          "baselineMiB": 379.2,
+          "peakMiB": 644.6,
+          "deltaMiB": 265.4,
+          "samples": 83,
+          "inaccessible": 0
+        },
+        "accuracy": {
+          "toleranceMs": 32,
+          "transferable": 28,
+          "correct": 28,
+          "wrongTime": 0,
+          "missed": 0,
+          "removedExported": 0,
+          "removedTotal": 6,
+          "unknownExported": [],
+          "medianErrorMs": 0,
+          "p95ErrorMs": 6,
+          "maxErrorMs": 6,
+          "cues": [
+            {
+              "text": "Cue 01",
+              "source": [
+                250,
+                1000
+              ],
+              "expected": [
+                250,
+                1000
+              ],
+              "exported": [
+                250,
+                1000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 02",
+              "source": [
+                2000,
+                2750
+              ],
+              "expected": [
+                2000,
+                2750
+              ],
+              "exported": [
+                2000,
+                2750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 03",
+              "source": [
+                35000,
+                35750
+              ],
+              "expected": [
+                35000,
+                35750
+              ],
+              "exported": [
+                35000,
+                35750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 04",
+              "source": [
+                70000,
+                70750
+              ],
+              "expected": [
+                70000,
+                70750
+              ],
+              "exported": [
+                70000,
+                70750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 05",
+              "source": [
+                105000,
+                105750
+              ],
+              "expected": [
+                105000,
+                105750
+              ],
+              "exported": [
+                105000,
+                105750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 06",
+              "source": [
+                137000,
+                137750
+              ],
+              "expected": [
+                137000,
+                137750
+              ],
+              "exported": [
+                137000,
+                137750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 07",
+              "source": [
+                138750,
+                139500
+              ],
+              "expected": [
+                138750,
+                139500
+              ],
+              "exported": [
+                138750,
+                139500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 08",
+              "source": [
+                140250,
+                141000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 09",
+              "source": [
+                144000,
+                144750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 10",
+              "source": [
+                148250,
+                149000
+              ],
+              "expected": [
+                150250,
+                151000
+              ],
+              "exported": [
+                150250,
+                151000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 11",
+              "source": [
+                150000,
+                150750
+              ],
+              "expected": [
+                152000,
+                152750
+              ],
+              "exported": [
+                152000,
+                152750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 12",
+              "source": [
+                183500,
+                184250
+              ],
+              "expected": [
+                185500,
+                186250
+              ],
+              "exported": [
+                185500,
+                186250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 13",
+              "source": [
+                219000,
+                219750
+              ],
+              "expected": [
+                221000,
+                221750
+              ],
+              "exported": [
+                221000,
+                221750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 14",
+              "source": [
+                254500,
+                255250
+              ],
+              "expected": [
+                256500,
+                257250
+              ],
+              "exported": [
+                256500,
+                257250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 15",
+              "source": [
+                287000,
+                287750
+              ],
+              "expected": [
+                289000,
+                289750
+              ],
+              "exported": [
+                289000,
+                289750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 16",
+              "source": [
+                288750,
+                289500
+              ],
+              "expected": [
+                290750,
+                291500
+              ],
+              "exported": [
+                290750,
+                291500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 17",
+              "source": [
+                290250,
+                291000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 18",
+              "source": [
+                294500,
+                295250
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 19",
+              "source": [
+                299250,
+                300000
+              ],
+              "expected": [
+                299000,
+                299750
+              ],
+              "exported": [
+                298994,
+                299744
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 20",
+              "source": [
+                301000,
+                301750
+              ],
+              "expected": [
+                300750,
+                301500
+              ],
+              "exported": [
+                300744,
+                301494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 21",
+              "source": [
+                335000,
+                335750
+              ],
+              "expected": [
+                334750,
+                335500
+              ],
+              "exported": [
+                334744,
+                335494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 22",
+              "source": [
+                371000,
+                371750
+              ],
+              "expected": [
+                370750,
+                371500
+              ],
+              "exported": [
+                370744,
+                371494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 23",
+              "source": [
+                407000,
+                407750
+              ],
+              "expected": [
+                406750,
+                407500
+              ],
+              "exported": [
+                406744,
+                407494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 24",
+              "source": [
+                440000,
+                440750
+              ],
+              "expected": [
+                439750,
+                440500
+              ],
+              "exported": [
+                439744,
+                440494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 25",
+              "source": [
+                441750,
+                442500
+              ],
+              "expected": [
+                441500,
+                442250
+              ],
+              "exported": [
+                441494,
+                442244
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 26",
+              "source": [
+                443250,
+                444000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 27",
+              "source": [
+                448000,
+                448750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 28",
+              "source": [
+                453250,
+                454000
+              ],
+              "expected": [
+                453250,
+                454000
+              ],
+              "exported": [
+                453250,
+                454000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 29",
+              "source": [
+                455000,
+                455750
+              ],
+              "expected": [
+                455000,
+                455750
+              ],
+              "exported": [
+                455000,
+                455750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 30",
+              "source": [
+                489500,
+                490250
+              ],
+              "expected": [
+                489500,
+                490250
+              ],
+              "exported": [
+                489500,
+                490250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 31",
+              "source": [
+                526000,
+                526750
+              ],
+              "expected": [
+                526000,
+                526750
+              ],
+              "exported": [
+                526000,
+                526750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 32",
+              "source": [
+                562500,
+                563250
+              ],
+              "expected": [
+                562500,
+                563250
+              ],
+              "exported": [
+                562500,
+                563250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 33",
+              "source": [
+                596000,
+                596750
+              ],
+              "expected": [
+                596000,
+                596750
+              ],
+              "exported": [
+                596000,
+                596750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 34",
+              "source": [
+                597750,
+                598500
+              ],
+              "expected": [
+                597750,
+                598500
+              ],
+              "exported": [
+                597750,
+                598500
+              ],
+              "errorMs": 0
+            }
+          ]
+        },
+        "summary": {
+          "schemaVersion": 1,
+          "kind": "transfer-summary",
+          "method": "audio",
+          "files": {
+            "sourceVideo": "audio-10min-source.webm",
+            "sourceSubtitles": "audio-10min.srt",
+            "destinationVideo": "audio-10min-target.webm",
+            "outputSubtitles": "audio-10min-aligned.srt"
+          },
+          "transferredCueCount": 28,
+          "sections": [
+            {
+              "source": {
+                "startMs": 0,
+                "endMs": 139920
+              },
+              "destination": {
+                "startMs": 0,
+                "endMs": 139920
+              },
+              "offsetMs": 0,
+              "anchors": 137
+            },
+            {
+              "source": {
+                "startMs": 147760,
+                "endMs": 289776
+              },
+              "destination": {
+                "startMs": 149760,
+                "endMs": 291776
+              },
+              "offsetMs": 2000,
+              "anchors": 139
+            },
+            {
+              "source": {
+                "startMs": 299008,
+                "endMs": 442912
+              },
+              "destination": {
+                "startMs": 298752,
+                "endMs": 442656
+              },
+              "offsetMs": -256,
+              "anchors": 141
+            },
+            {
+              "source": {
+                "startMs": 452992,
+                "endMs": 598912
+              },
+              "destination": {
+                "startMs": 452992,
+                "endMs": 598912
+              },
+              "offsetMs": 0,
+              "anchors": 143
+            }
+          ],
+          "skippedCues": [
+            {
+              "id": "cue-8",
+              "startMs": 140250,
+              "endMs": 141000,
+              "text": "Cue 08",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-9",
+              "startMs": 144000,
+              "endMs": 144750,
+              "text": "Cue 09",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-17",
+              "startMs": 290250,
+              "endMs": 291000,
+              "text": "Cue 17",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-18",
+              "startMs": 294500,
+              "endMs": 295250,
+              "text": "Cue 18",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-26",
+              "startMs": 443250,
+              "endMs": 444000,
+              "text": "Cue 26",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-27",
+              "startMs": 448000,
+              "endMs": 448750,
+              "text": "Cue 27",
+              "reason": "outside-matched-sections"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "webAudioControl": {
+    "version": 1,
+    "disableAudioDecoder": true,
+    "platform": "win32",
+    "osRelease": "10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-12650H",
+    "logicalCpus": 16,
+    "totalMemoryMiB": 16122.2,
+    "results": [
+      {
+        "iteration": 1,
+        "name": "audio-10min",
+        "method": "audio",
+        "sourceMs": 599000,
+        "targetMs": 599000,
+        "measuredTargetMs": 599000,
+        "sizesMiB": [
+          8.2,
+          8.3
+        ],
+        "analysisStages": [
+          "Reading source subtitles…",
+          "Reading destination video audio…",
+          "Reading source video audio…",
+          "Matching audio across cuts…",
+          "4 matched sections · 28 transferable cues"
+        ],
+        "browserVersion": "160.0.8195.19",
+        "message": "4 matched sections · 28 transferable cues",
+        "elapsedMs": 5355,
+        "memory": {
+          "baselineMiB": 386.1,
+          "peakMiB": 1186.1,
+          "deltaMiB": 800,
+          "samples": 53,
+          "inaccessible": 0
+        },
+        "accuracy": {
+          "toleranceMs": 32,
+          "transferable": 28,
+          "correct": 28,
+          "wrongTime": 0,
+          "missed": 0,
+          "removedExported": 0,
+          "removedTotal": 6,
+          "unknownExported": [],
+          "medianErrorMs": 0,
+          "p95ErrorMs": 6,
+          "maxErrorMs": 6,
+          "cues": [
+            {
+              "text": "Cue 01",
+              "source": [
+                250,
+                1000
+              ],
+              "expected": [
+                250,
+                1000
+              ],
+              "exported": [
+                250,
+                1000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 02",
+              "source": [
+                2000,
+                2750
+              ],
+              "expected": [
+                2000,
+                2750
+              ],
+              "exported": [
+                2000,
+                2750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 03",
+              "source": [
+                35000,
+                35750
+              ],
+              "expected": [
+                35000,
+                35750
+              ],
+              "exported": [
+                35000,
+                35750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 04",
+              "source": [
+                70000,
+                70750
+              ],
+              "expected": [
+                70000,
+                70750
+              ],
+              "exported": [
+                70000,
+                70750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 05",
+              "source": [
+                105000,
+                105750
+              ],
+              "expected": [
+                105000,
+                105750
+              ],
+              "exported": [
+                105000,
+                105750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 06",
+              "source": [
+                137000,
+                137750
+              ],
+              "expected": [
+                137000,
+                137750
+              ],
+              "exported": [
+                137000,
+                137750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 07",
+              "source": [
+                138750,
+                139500
+              ],
+              "expected": [
+                138750,
+                139500
+              ],
+              "exported": [
+                138750,
+                139500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 08",
+              "source": [
+                140250,
+                141000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 09",
+              "source": [
+                144000,
+                144750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 10",
+              "source": [
+                148250,
+                149000
+              ],
+              "expected": [
+                150250,
+                151000
+              ],
+              "exported": [
+                150250,
+                151000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 11",
+              "source": [
+                150000,
+                150750
+              ],
+              "expected": [
+                152000,
+                152750
+              ],
+              "exported": [
+                152000,
+                152750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 12",
+              "source": [
+                183500,
+                184250
+              ],
+              "expected": [
+                185500,
+                186250
+              ],
+              "exported": [
+                185500,
+                186250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 13",
+              "source": [
+                219000,
+                219750
+              ],
+              "expected": [
+                221000,
+                221750
+              ],
+              "exported": [
+                221000,
+                221750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 14",
+              "source": [
+                254500,
+                255250
+              ],
+              "expected": [
+                256500,
+                257250
+              ],
+              "exported": [
+                256500,
+                257250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 15",
+              "source": [
+                287000,
+                287750
+              ],
+              "expected": [
+                289000,
+                289750
+              ],
+              "exported": [
+                289000,
+                289750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 16",
+              "source": [
+                288750,
+                289500
+              ],
+              "expected": [
+                290750,
+                291500
+              ],
+              "exported": [
+                290750,
+                291500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 17",
+              "source": [
+                290250,
+                291000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 18",
+              "source": [
+                294500,
+                295250
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 19",
+              "source": [
+                299250,
+                300000
+              ],
+              "expected": [
+                299000,
+                299750
+              ],
+              "exported": [
+                298994,
+                299744
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 20",
+              "source": [
+                301000,
+                301750
+              ],
+              "expected": [
+                300750,
+                301500
+              ],
+              "exported": [
+                300744,
+                301494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 21",
+              "source": [
+                335000,
+                335750
+              ],
+              "expected": [
+                334750,
+                335500
+              ],
+              "exported": [
+                334744,
+                335494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 22",
+              "source": [
+                371000,
+                371750
+              ],
+              "expected": [
+                370750,
+                371500
+              ],
+              "exported": [
+                370744,
+                371494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 23",
+              "source": [
+                407000,
+                407750
+              ],
+              "expected": [
+                406750,
+                407500
+              ],
+              "exported": [
+                406744,
+                407494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 24",
+              "source": [
+                440000,
+                440750
+              ],
+              "expected": [
+                439750,
+                440500
+              ],
+              "exported": [
+                439744,
+                440494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 25",
+              "source": [
+                441750,
+                442500
+              ],
+              "expected": [
+                441500,
+                442250
+              ],
+              "exported": [
+                441494,
+                442244
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 26",
+              "source": [
+                443250,
+                444000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 27",
+              "source": [
+                448000,
+                448750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 28",
+              "source": [
+                453250,
+                454000
+              ],
+              "expected": [
+                453250,
+                454000
+              ],
+              "exported": [
+                453250,
+                454000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 29",
+              "source": [
+                455000,
+                455750
+              ],
+              "expected": [
+                455000,
+                455750
+              ],
+              "exported": [
+                455000,
+                455750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 30",
+              "source": [
+                489500,
+                490250
+              ],
+              "expected": [
+                489500,
+                490250
+              ],
+              "exported": [
+                489500,
+                490250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 31",
+              "source": [
+                526000,
+                526750
+              ],
+              "expected": [
+                526000,
+                526750
+              ],
+              "exported": [
+                526000,
+                526750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 32",
+              "source": [
+                562500,
+                563250
+              ],
+              "expected": [
+                562500,
+                563250
+              ],
+              "exported": [
+                562500,
+                563250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 33",
+              "source": [
+                596000,
+                596750
+              ],
+              "expected": [
+                596000,
+                596750
+              ],
+              "exported": [
+                596000,
+                596750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 34",
+              "source": [
+                597750,
+                598500
+              ],
+              "expected": [
+                597750,
+                598500
+              ],
+              "exported": [
+                597750,
+                598500
+              ],
+              "errorMs": 0
+            }
+          ]
+        },
+        "summary": {
+          "schemaVersion": 1,
+          "kind": "transfer-summary",
+          "method": "audio",
+          "files": {
+            "sourceVideo": "audio-10min-source.mp4",
+            "sourceSubtitles": "audio-10min.srt",
+            "destinationVideo": "audio-10min-target.mp4",
+            "outputSubtitles": "audio-10min-aligned.srt"
+          },
+          "transferredCueCount": 28,
+          "sections": [
+            {
+              "source": {
+                "startMs": 0,
+                "endMs": 139920
+              },
+              "destination": {
+                "startMs": 0,
+                "endMs": 139920
+              },
+              "offsetMs": 0,
+              "anchors": 137
+            },
+            {
+              "source": {
+                "startMs": 147760,
+                "endMs": 289776
+              },
+              "destination": {
+                "startMs": 149760,
+                "endMs": 291776
+              },
+              "offsetMs": 2000,
+              "anchors": 139
+            },
+            {
+              "source": {
+                "startMs": 299008,
+                "endMs": 442912
+              },
+              "destination": {
+                "startMs": 298752,
+                "endMs": 442656
+              },
+              "offsetMs": -256,
+              "anchors": 141
+            },
+            {
+              "source": {
+                "startMs": 452992,
+                "endMs": 598896
+              },
+              "destination": {
+                "startMs": 452992,
+                "endMs": 598896
+              },
+              "offsetMs": 0,
+              "anchors": 143
+            }
+          ],
+          "skippedCues": [
+            {
+              "id": "cue-8",
+              "startMs": 140250,
+              "endMs": 141000,
+              "text": "Cue 08",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-9",
+              "startMs": 144000,
+              "endMs": 144750,
+              "text": "Cue 09",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-17",
+              "startMs": 290250,
+              "endMs": 291000,
+              "text": "Cue 17",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-18",
+              "startMs": 294500,
+              "endMs": 295250,
+              "text": "Cue 18",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-26",
+              "startMs": 443250,
+              "endMs": 444000,
+              "text": "Cue 26",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-27",
+              "startMs": 448000,
+              "endMs": 448750,
+              "text": "Cue 27",
+              "reason": "outside-matched-sections"
+            }
+          ]
+        }
+      },
+      {
+        "iteration": 1,
+        "name": "audio-10min-webm",
+        "method": "audio",
+        "sourceMs": 599000,
+        "targetMs": 599000,
+        "measuredTargetMs": 599008,
+        "sizesMiB": [
+          13.8,
+          9.8
+        ],
+        "analysisStages": [
+          "Reading source subtitles…",
+          "Reading destination video audio…",
+          "Reading source video audio…",
+          "Matching audio across cuts…",
+          "4 matched sections · 28 transferable cues"
+        ],
+        "browserVersion": "160.0.8195.19",
+        "message": "4 matched sections · 28 transferable cues",
+        "elapsedMs": 6411,
+        "memory": {
+          "baselineMiB": 380,
+          "peakMiB": 812,
+          "deltaMiB": 431.9,
+          "samples": 64,
+          "inaccessible": 0
+        },
+        "accuracy": {
+          "toleranceMs": 32,
+          "transferable": 28,
+          "correct": 28,
+          "wrongTime": 0,
+          "missed": 0,
+          "removedExported": 0,
+          "removedTotal": 6,
+          "unknownExported": [],
+          "medianErrorMs": 0,
+          "p95ErrorMs": 6,
+          "maxErrorMs": 6,
+          "cues": [
+            {
+              "text": "Cue 01",
+              "source": [
+                250,
+                1000
+              ],
+              "expected": [
+                250,
+                1000
+              ],
+              "exported": [
+                250,
+                1000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 02",
+              "source": [
+                2000,
+                2750
+              ],
+              "expected": [
+                2000,
+                2750
+              ],
+              "exported": [
+                2000,
+                2750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 03",
+              "source": [
+                35000,
+                35750
+              ],
+              "expected": [
+                35000,
+                35750
+              ],
+              "exported": [
+                35000,
+                35750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 04",
+              "source": [
+                70000,
+                70750
+              ],
+              "expected": [
+                70000,
+                70750
+              ],
+              "exported": [
+                70000,
+                70750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 05",
+              "source": [
+                105000,
+                105750
+              ],
+              "expected": [
+                105000,
+                105750
+              ],
+              "exported": [
+                105000,
+                105750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 06",
+              "source": [
+                137000,
+                137750
+              ],
+              "expected": [
+                137000,
+                137750
+              ],
+              "exported": [
+                137000,
+                137750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 07",
+              "source": [
+                138750,
+                139500
+              ],
+              "expected": [
+                138750,
+                139500
+              ],
+              "exported": [
+                138750,
+                139500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 08",
+              "source": [
+                140250,
+                141000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 09",
+              "source": [
+                144000,
+                144750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 10",
+              "source": [
+                148250,
+                149000
+              ],
+              "expected": [
+                150250,
+                151000
+              ],
+              "exported": [
+                150250,
+                151000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 11",
+              "source": [
+                150000,
+                150750
+              ],
+              "expected": [
+                152000,
+                152750
+              ],
+              "exported": [
+                152000,
+                152750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 12",
+              "source": [
+                183500,
+                184250
+              ],
+              "expected": [
+                185500,
+                186250
+              ],
+              "exported": [
+                185500,
+                186250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 13",
+              "source": [
+                219000,
+                219750
+              ],
+              "expected": [
+                221000,
+                221750
+              ],
+              "exported": [
+                221000,
+                221750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 14",
+              "source": [
+                254500,
+                255250
+              ],
+              "expected": [
+                256500,
+                257250
+              ],
+              "exported": [
+                256500,
+                257250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 15",
+              "source": [
+                287000,
+                287750
+              ],
+              "expected": [
+                289000,
+                289750
+              ],
+              "exported": [
+                289000,
+                289750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 16",
+              "source": [
+                288750,
+                289500
+              ],
+              "expected": [
+                290750,
+                291500
+              ],
+              "exported": [
+                290750,
+                291500
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 17",
+              "source": [
+                290250,
+                291000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 18",
+              "source": [
+                294500,
+                295250
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 19",
+              "source": [
+                299250,
+                300000
+              ],
+              "expected": [
+                299000,
+                299750
+              ],
+              "exported": [
+                298994,
+                299744
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 20",
+              "source": [
+                301000,
+                301750
+              ],
+              "expected": [
+                300750,
+                301500
+              ],
+              "exported": [
+                300744,
+                301494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 21",
+              "source": [
+                335000,
+                335750
+              ],
+              "expected": [
+                334750,
+                335500
+              ],
+              "exported": [
+                334744,
+                335494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 22",
+              "source": [
+                371000,
+                371750
+              ],
+              "expected": [
+                370750,
+                371500
+              ],
+              "exported": [
+                370744,
+                371494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 23",
+              "source": [
+                407000,
+                407750
+              ],
+              "expected": [
+                406750,
+                407500
+              ],
+              "exported": [
+                406744,
+                407494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 24",
+              "source": [
+                440000,
+                440750
+              ],
+              "expected": [
+                439750,
+                440500
+              ],
+              "exported": [
+                439744,
+                440494
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 25",
+              "source": [
+                441750,
+                442500
+              ],
+              "expected": [
+                441500,
+                442250
+              ],
+              "exported": [
+                441494,
+                442244
+              ],
+              "errorMs": 6
+            },
+            {
+              "text": "Cue 26",
+              "source": [
+                443250,
+                444000
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 27",
+              "source": [
+                448000,
+                448750
+              ],
+              "expected": null,
+              "exported": null,
+              "errorMs": null
+            },
+            {
+              "text": "Cue 28",
+              "source": [
+                453250,
+                454000
+              ],
+              "expected": [
+                453250,
+                454000
+              ],
+              "exported": [
+                453250,
+                454000
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 29",
+              "source": [
+                455000,
+                455750
+              ],
+              "expected": [
+                455000,
+                455750
+              ],
+              "exported": [
+                455000,
+                455750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 30",
+              "source": [
+                489500,
+                490250
+              ],
+              "expected": [
+                489500,
+                490250
+              ],
+              "exported": [
+                489500,
+                490250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 31",
+              "source": [
+                526000,
+                526750
+              ],
+              "expected": [
+                526000,
+                526750
+              ],
+              "exported": [
+                526000,
+                526750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 32",
+              "source": [
+                562500,
+                563250
+              ],
+              "expected": [
+                562500,
+                563250
+              ],
+              "exported": [
+                562500,
+                563250
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 33",
+              "source": [
+                596000,
+                596750
+              ],
+              "expected": [
+                596000,
+                596750
+              ],
+              "exported": [
+                596000,
+                596750
+              ],
+              "errorMs": 0
+            },
+            {
+              "text": "Cue 34",
+              "source": [
+                597750,
+                598500
+              ],
+              "expected": [
+                597750,
+                598500
+              ],
+              "exported": [
+                597750,
+                598500
+              ],
+              "errorMs": 0
+            }
+          ]
+        },
+        "summary": {
+          "schemaVersion": 1,
+          "kind": "transfer-summary",
+          "method": "audio",
+          "files": {
+            "sourceVideo": "audio-10min-source.webm",
+            "sourceSubtitles": "audio-10min.srt",
+            "destinationVideo": "audio-10min-target.webm",
+            "outputSubtitles": "audio-10min-aligned.srt"
+          },
+          "transferredCueCount": 28,
+          "sections": [
+            {
+              "source": {
+                "startMs": 0,
+                "endMs": 139920
+              },
+              "destination": {
+                "startMs": 0,
+                "endMs": 139920
+              },
+              "offsetMs": 0,
+              "anchors": 137
+            },
+            {
+              "source": {
+                "startMs": 147760,
+                "endMs": 289776
+              },
+              "destination": {
+                "startMs": 149760,
+                "endMs": 291776
+              },
+              "offsetMs": 2000,
+              "anchors": 139
+            },
+            {
+              "source": {
+                "startMs": 299008,
+                "endMs": 442912
+              },
+              "destination": {
+                "startMs": 298752,
+                "endMs": 442656
+              },
+              "offsetMs": -256,
+              "anchors": 141
+            },
+            {
+              "source": {
+                "startMs": 452992,
+                "endMs": 598896
+              },
+              "destination": {
+                "startMs": 452992,
+                "endMs": 598896
+              },
+              "offsetMs": 0,
+              "anchors": 143
+            }
+          ],
+          "skippedCues": [
+            {
+              "id": "cue-8",
+              "startMs": 140250,
+              "endMs": 141000,
+              "text": "Cue 08",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-9",
+              "startMs": 144000,
+              "endMs": 144750,
+              "text": "Cue 09",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-17",
+              "startMs": 290250,
+              "endMs": 291000,
+              "text": "Cue 17",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-18",
+              "startMs": 294500,
+              "endMs": 295250,
+              "text": "Cue 18",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-26",
+              "startMs": 443250,
+              "endMs": 444000,
+              "text": "Cue 26",
+              "reason": "outside-matched-sections"
+            },
+            {
+              "id": "cue-27",
+              "startMs": 448000,
+              "endMs": 448750,
+              "text": "Cue 27",
+              "reason": "outside-matched-sections"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

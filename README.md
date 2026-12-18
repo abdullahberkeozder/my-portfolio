@@ -2,12 +2,13 @@
 
 I build web applications and backend services, with a focus on how they behave beyond the happy path: failed requests, conflicting updates, permissions, and recovery.
 
-This repository brings together marketplace and appointment products, a multi-currency financial ledger and 1M-row bulk customer onboarding platform, a small C# resilience library, and a hotel operations application. Each project has its own setup and documentation.
+This repository brings together marketplace and appointment products, a multi-currency financial ledger and 1M-row bulk customer onboarding platform, a browser-based subtitle review studio, a small C# resilience library, and a hotel operations application. Each project has its own setup and documentation.
 
 ## Start here
 
 | Project | What to explore | Main technologies |
 | --- | --- | --- |
+| [CutCue Studio](./cutcue-studio/README.md) | Subtitle review and transfer between video cuts using shared audio or picture, with timecoded QA and portable review backups | React, TypeScript, Webpack, WebCodecs, Playwright |
 | [ZekaLab](./zekalab/README.md) | Adaptive cognitive quiz arena, Glicko-2 rating, procedural Raven matrices, LangGraph Blind Verifier, and n8n HITL publishing | TypeScript, React.js, Firebase (Auth & Firestore), Node.js, PostgreSQL, LangGraph, n8n |
 | [FinFlow](./finflow/README.md) | Multi-currency (`USD`/`TRY`) financial ledger, deadlock-free idempotent transfers, 5-step Send Money flow, 1M-row streaming bulk CSV customer onboarding, savings goals, recurring payments, and physical/virtual card controls | Java 21, Spring Boot 3.5, PostgreSQL 16, Flyway, React 19, TypeScript, Vite, Docker |
 | [Orkestra](./ankara-usta-app/README.md) | Service discovery, request-to-quote journeys, database-enforced transitions, and a transactional email worker | TypeScript, Next.js, React, PostgreSQL, Supabase, C#/ASP.NET Core |

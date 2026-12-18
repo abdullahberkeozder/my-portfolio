@@ -1,0 +1,44 @@
+name: CutCue Studio CI
+
+on:
+  push:
+    paths: ['cutcue-studio/**', '.github/workflows/cutcue-studio-ci.yml']
+  pull_request:
+    paths: ['cutcue-studio/**', '.github/workflows/cutcue-studio-ci.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: cutcue-studio
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: cutcue-studio/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Run unit tests
+        run: npm test
+      - name: Build and type-check
+        run: npm run build
+      - name: Install browsers for MP4 playback
+        run: npx playwright install --with-deps chrome chromium firefox webkit
+      - name: Run Chrome browser tests
+        env:
+          CUTCUE_BROWSER_CHANNEL: chrome
+        run: npm run test:browser
+      - name: Run Firefox browser tests
+        run: npx playwright test --browser=firefox
+      - name: Verify static build in Chromium, Firefox and WebKit
+        run: npx playwright test tests/static-preview.spec.ts --browser=all
