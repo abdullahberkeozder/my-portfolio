@@ -127,6 +127,35 @@ export interface OrderingSlotsSpec {
   constraints: OrderingConstraint[];
 }
 
+export interface FunctionMachineSpec {
+  type: "function_machine";
+  ruleKind: "pow2_minus_1" | "quadratic_inc" | "affine";
+  seedInputs: number[];
+  targetInput: number;
+  hypotheses: Array<{
+    id: string;
+    formula: string;
+    labelTr: string;
+    labelEn: string;
+    isCorrect: boolean;
+  }>;
+}
+
+export interface AnalogyBridgePair {
+  id: string;
+  leftTr: string;
+  leftEn: string;
+  rightTr: string;
+  rightEn: string;
+}
+
+export interface AnalogyBridgeSpec {
+  type: "analogy_bridge";
+  relationTr: string;
+  relationEn: string;
+  pairs: AnalogyBridgePair[];
+}
+
 export const GeneratedPuzzleSchema = z.object({
   stemTr: z.string().min(15),
   stemEn: z.string().min(15),
@@ -136,5 +165,6 @@ export const GeneratedPuzzleSchema = z.object({
   explanationTr: z.string().min(15),
   explanationEn: z.string().min(15),
   cognitiveTags: z.array(z.string()).min(1).max(4),
+  visualSpec: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 export type GeneratedPuzzle = z.infer<typeof GeneratedPuzzleSchema>;

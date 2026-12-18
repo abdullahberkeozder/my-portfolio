@@ -19,7 +19,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type {
+  AnalogyBridgeSpec,
   CognitiveCategory,
+  FunctionMachineSpec,
   Locale,
   OrderingSlotsSpec,
   PublicQuestionPayload,
@@ -36,6 +38,8 @@ import { useToast } from "../components/ToastProvider";
 import { DailyQuestsBar } from "../components/DailyQuestsBar";
 import { SessionReviewChart } from "../components/SessionReviewChart";
 import { InteractiveOrderingBoard } from "../components/InteractiveOrderingBoard";
+import { FunctionMachineBoard } from "../components/FunctionMachineBoard";
+import { AnalogyBridgeBoard } from "../components/AnalogyBridgeBoard";
 
 interface ArenaViewProps {
   role: UserRole;
@@ -76,6 +80,30 @@ const PREVIEW_ORDERING_SPEC: OrderingSlotsSpec = {
     { kind: "fixed", token: "G", position: 1, labelTr: "G 1. sırada", labelEn: "G is 1st" },
     { kind: "immediately_after", token: "H", target: "E", labelTr: "H, E'den hemen sonra", labelEn: "H right after E" },
     { kind: "immediately_after", token: "F", target: "H", labelTr: "F, H'den hemen sonra", labelEn: "F right after H" },
+  ],
+};
+
+const PREVIEW_FUNCTION_SPEC: FunctionMachineSpec = {
+  type: "function_machine",
+  ruleKind: "pow2_minus_1",
+  seedInputs: [1, 2, 3, 4, 5],
+  targetInput: 6,
+  hypotheses: [
+    { id: "h1", formula: "2n + 1", labelTr: "Doğrusal artış", labelEn: "Linear growth", isCorrect: false },
+    { id: "h2", formula: "2^(n+1) - 1", labelTr: "Üstel ikiye katlanan fark", labelEn: "Exponential doubling diff", isCorrect: true },
+    { id: "h3", formula: "n² + 2", labelTr: "Karesel dizi", labelEn: "Quadratic growth", isCorrect: false },
+  ],
+};
+
+const PREVIEW_ANALOGY_SPEC: AnalogyBridgeSpec = {
+  type: "analogy_bridge",
+  relationTr: "Ölçüm Aracı → Fiziksel Büyüklük",
+  relationEn: "Instrument → Measured Quantity",
+  pairs: [
+    { id: "p1", leftTr: "Pusula", leftEn: "Compass", rightTr: "Yön", rightEn: "Direction" },
+    { id: "p2", leftTr: "Termometre", leftEn: "Thermometer", rightTr: "Sıcaklık", rightEn: "Temperature" },
+    { id: "p3", leftTr: "Kronometre", leftEn: "Stopwatch", rightTr: "Süre", rightEn: "Duration" },
+    { id: "p4", leftTr: "Barometre", leftEn: "Barometer", rightTr: "Basınç", rightEn: "Pressure" },
   ],
 };
 
@@ -201,7 +229,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
   const t = UI_TEXT[locale];
   const { toast } = useToast();
   const [selectedCat, setSelectedCat] = useState<CognitiveCategory | "all">("all");
-  const [previewTab, setPreviewTab] = useState<"raven" | "ordering">("raven");
+  const [previewTab, setPreviewTab] = useState<"raven" | "ordering" | "function" | "analogy">("raven");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(typeof navigator !== "undefined" ? !navigator.onLine : false);
@@ -742,48 +770,50 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
             {/* Right Column: Live Interactive Preview Card */}
             <div className="lg:col-span-5">
               <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] p-4 shadow-sm sm:p-5">
-                <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div
                     role="tablist"
                     aria-label={locale === "tr" ? "Önizleme Laboratuvarı" : "Preview Lab"}
-                    className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
+                    className="inline-flex flex-wrap rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
                   >
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={previewTab === "raven"}
-                      onClick={() => setPreviewTab("raven")}
-                      className={`rounded-lg px-2.5 py-1 font-mono text-[10px] font-bold transition ${
-                        previewTab === "raven"
-                          ? "bg-[#1D4ED8] text-white shadow-xs dark:bg-[#5E6AD2]"
-                          : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                      }`}
-                    >
-                      Raven 3×3
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={previewTab === "ordering"}
-                      onClick={() => setPreviewTab("ordering")}
-                      className={`rounded-lg px-2.5 py-1 font-mono text-[10px] font-bold transition ${
-                        previewTab === "ordering"
-                          ? "bg-[#1D4ED8] text-white shadow-xs dark:bg-[#5E6AD2]"
-                          : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                      }`}
-                    >
-                      Ordering Lab
-                    </button>
+                    {(
+                      [
+                        { id: "raven", label: "Raven" },
+                        { id: "ordering", label: "Ordering" },
+                        { id: "function", label: "Function" },
+                        { id: "analogy", label: "Analogy" },
+                      ] as const
+                    ).map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={previewTab === item.id}
+                        onClick={() => setPreviewTab(item.id)}
+                        className={`rounded-lg px-2 py-1 font-mono text-[10px] font-bold transition ${
+                          previewTab === item.id
+                            ? "bg-[#1D4ED8] text-white shadow-xs dark:bg-[#5E6AD2]"
+                            : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
                   </div>
                   <span className="tabular-nums rounded-md border border-[var(--border-hairline)] bg-white px-2 py-0.5 text-[11px] font-bold text-[#1D4ED8] dark:bg-[#141517] dark:text-blue-400">
                     Elo 1420
                   </span>
                 </div>
 
-                {previewTab === "raven" ? (
-                  <RavenMatrixSvg spec={PREVIEW_RAVEN_SPEC} compact />
-                ) : (
+                {previewTab === "raven" && <RavenMatrixSvg spec={PREVIEW_RAVEN_SPEC} compact />}
+                {previewTab === "ordering" && (
                   <InteractiveOrderingBoard spec={PREVIEW_ORDERING_SPEC} locale={locale} compact />
+                )}
+                {previewTab === "function" && (
+                  <FunctionMachineBoard spec={PREVIEW_FUNCTION_SPEC} locale={locale} compact />
+                )}
+                {previewTab === "analogy" && (
+                  <AnalogyBridgeBoard spec={PREVIEW_ANALOGY_SPEC} locale={locale} compact />
                 )}
 
                 <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
@@ -911,6 +941,22 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
             <InteractiveOrderingBoard
               key={currentQuestion.questionVersionId}
               spec={currentQuestion.visualSpec as unknown as OrderingSlotsSpec}
+              locale={locale}
+            />
+          )}
+
+          {currentQuestion.visualSpec?.type === "function_machine" && (
+            <FunctionMachineBoard
+              key={currentQuestion.questionVersionId}
+              spec={currentQuestion.visualSpec as unknown as FunctionMachineSpec}
+              locale={locale}
+            />
+          )}
+
+          {currentQuestion.visualSpec?.type === "analogy_bridge" && (
+            <AnalogyBridgeBoard
+              key={currentQuestion.questionVersionId}
+              spec={currentQuestion.visualSpec as unknown as AnalogyBridgeSpec}
               locale={locale}
             />
           )}

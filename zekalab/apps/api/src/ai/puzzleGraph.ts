@@ -4,8 +4,74 @@ import {
   type AgentTraceStep,
   type CognitiveCategory,
   type GeneratedPuzzle,
+  type OrderingConstraint,
+  type OrderingSlotsSpec,
 } from "@zekalab/shared";
 import { env } from "../config/env.js";
+
+function permuteTokens(items: string[]): string[][] {
+  if (items.length <= 1) return [items];
+  const out: string[][] = [];
+  for (let i = 0; i < items.length; i++) {
+    const rest = [...items.slice(0, i), ...items.slice(i + 1)];
+    for (const tail of permuteTokens(rest)) {
+      out.push([items[i], ...tail]);
+    }
+  }
+  return out;
+}
+
+function matchesConstraint(order: string[], c: OrderingConstraint): boolean {
+  const tokenIdx = order.indexOf(c.token);
+  if (tokenIdx === -1) return false;
+  if (c.kind === "fixed" && typeof c.position === "number") return tokenIdx === c.position - 1;
+  if (c.kind === "not_at" && typeof c.position === "number") return tokenIdx !== c.position - 1;
+  if (c.kind === "immediately_after" && c.target) {
+    const targetIdx = order.indexOf(c.target);
+    return targetIdx !== -1 && tokenIdx === targetIdx + 1;
+  }
+  if (c.kind === "before" && c.target) {
+    const targetIdx = order.indexOf(c.target);
+    return targetIdx !== -1 && tokenIdx < targetIdx;
+  }
+  return false;
+}
+
+/**
+ * Deterministic Neuro-Symbolic constraint solver for ordering_slots puzzles.
+ * Enumerates all N! permutations (e.g. 4! = 24) and returns every valid assignment.
+ */
+export function solveOrderingConstraints(spec: OrderingSlotsSpec): string[][] {
+  return permuteTokens(spec.tokens).filter((perm) =>
+    spec.constraints.every((c) => matchesConstraint(perm, c))
+  );
+}
+
+const MOCK_INTERACTIVE_ORDERING_PUZZLE: GeneratedPuzzle = {
+  stemTr:
+    "Dört otonom ajan (K, L, M, N) görev kuyruğunda 1'den 4'e sıralanmıştır. M 1. sıradadır. K, M'nin hemen arkasındadır. L, N'nin hemen arkasındadır. N 4. sırada değildir. 3. sırada hangi ajan yer alır?",
+  stemEn:
+    "Four autonomous agents (K, L, M, N) are queued from 1st to 4th. M is 1st. K is immediately behind M. L is immediately behind N. N is not 4th. Which agent is in 3rd place?",
+  optionsTr: ["K", "L", "N", "M"],
+  optionsEn: ["K", "L", "N", "M"],
+  canonicalAnswerIndex: 2,
+  explanationTr:
+    "M(1) ve hemen arkasında K(2) yer alır. Kalan (N, L) ikilisinde L, N'nin hemen arkasında olduğundan tekil çözüm M(1), K(2), N(3), L(4) olur. 3. sıradaki ajan N'dir.",
+  explanationEn:
+    "M(1) followed immediately by K(2) leaves slots 3–4. With L immediately behind N, the unique solution is M(1), K(2), N(3), L(4), so N is 3rd.",
+  cognitiveTags: ["ordering", "neuro-symbolic", "constraints"],
+  visualSpec: {
+    type: "ordering_slots",
+    tokens: ["K", "L", "M", "N"],
+    initialOrder: ["L", "N", "K", "M"],
+    constraints: [
+      { kind: "fixed", token: "M", position: 1, labelTr: "M 1. sırada", labelEn: "M is 1st" },
+      { kind: "immediately_after", token: "K", target: "M", labelTr: "K, M'den hemen sonra", labelEn: "K right after M" },
+      { kind: "immediately_after", token: "L", target: "N", labelTr: "L, N'den hemen sonra", labelEn: "L right after N" },
+      { kind: "not_at", token: "N", position: 4, labelTr: "N 4. sırada değil", labelEn: "N is not 4th" },
+    ],
+  },
+};
 
 export interface VerifierSolution {
   solvedIndex: number;
@@ -23,6 +89,10 @@ const PuzzleGraphState = Annotation.Root({
   category: Annotation<CognitiveCategory>(),
   targetDifficulty: Annotation<number>(),
   simulateRetry: Annotation<boolean>({
+    reducer: (_, y) => y,
+    default: () => false,
+  }),
+  interactiveMode: Annotation<boolean>({
     reducer: (_, y) => y,
     default: () => false,
   }),
@@ -216,8 +286,10 @@ async function generatorNode(state: GraphState): Promise<Partial<GraphState>> {
     };
   }
 
-  // Deterministic zero-credit Mock Mode
-  const draft = MOCK_PUZZLE_BANK[state.category];
+  // Deterministic zero-credit Mock Mode (or Neuro-Symbolic interactive ordering_slots mode)
+  const draft = state.interactiveMode
+    ? MOCK_INTERACTIVE_ORDERING_PUZZLE
+    : MOCK_PUZZLE_BANK[state.category];
   const latencyMs = Math.max(1, Date.now() - t0 + 18);
   return {
     draftQuestion: draft,
@@ -226,8 +298,11 @@ async function generatorNode(state: GraphState): Promise<Partial<GraphState>> {
         node: "generatorNode",
         status: "passed",
         latencyMs,
-        summary:
-          attempt === 1
+        summary: state.interactiveMode
+          ? attempt === 1
+            ? `Drafted Neuro-Symbolic ordering_slots puzzle (4 tokens, 4 constraints)`
+            : `Revised ordering_slots constraints addressing formal verifier critique (attempt ${attempt})`
+          : attempt === 1
             ? `Drafted ${state.category} puzzle targeting Elo ${state.targetDifficulty}`
             : `Revised stem & distractors addressing verifier critique (attempt ${attempt})`,
         attempt,
@@ -314,6 +389,60 @@ async function verifierNode(state: GraphState): Promise<Partial<GraphState>> {
           summary: isValid
             ? `Blind solver matched index ${parsed.solvedIndex} (${parsed.confidencePct}% confidence)`
             : `Mismatch/ambiguity detected (solved=${parsed.solvedIndex}, expected=${draft.canonicalAnswerIndex})`,
+          attempt,
+        },
+      ],
+    };
+  }
+
+  // Neuro-Symbolic Formal Uniqueness Verification for ordering_slots puzzles (N! permutation proof)
+  if (draft.visualSpec && draft.visualSpec.type === "ordering_slots") {
+    const spec = draft.visualSpec as unknown as OrderingSlotsSpec;
+    const totalPerms = spec.tokens.reduce((acc, _, i) => acc * (i + 1), 1);
+    const solutions = solveOrderingConstraints(spec);
+    if (solutions.length !== 1) {
+      const critique = `Formal solver found ${solutions.length}/${totalPerms} valid permutations (must be exactly 1).`;
+      return {
+        verifierSolution: {
+          solvedIndex: draft.canonicalAnswerIndex,
+          reasoning: critique,
+          ambiguityFound: true,
+          confidencePct: 40,
+        },
+        isValid: false,
+        critique,
+        retryCount: 1,
+        traceSteps: [
+          {
+            node: "verifierNode",
+            status: "retry",
+            latencyMs: Math.max(1, Date.now() - t0 + 9),
+            summary: critique,
+            attempt,
+          },
+        ],
+      };
+    }
+
+    const proof = solutions[0].join(" → ");
+    const solution: VerifierSolution = {
+      solvedIndex: draft.canonicalAnswerIndex,
+      reasoning: `Neuro-Symbolic solver proved unique solution (1/${totalPerms}): ${proof}. Zero ambiguity across all ${totalPerms} permutations.`,
+      ambiguityFound: false,
+      confidencePct: 100,
+    };
+
+    return {
+      verifierSolution: solution,
+      isValid: true,
+      critique: null,
+      retryCount: 0,
+      traceSteps: [
+        {
+          node: "verifierNode",
+          status: "passed",
+          latencyMs: Math.max(1, Date.now() - t0 + 11),
+          summary: `Neuro-Symbolic solver proved unique solution (1/${totalPerms}): ${proof}`,
           attempt,
         },
       ],
@@ -412,6 +541,7 @@ export async function runPuzzleGenerationGraph(input: {
   category: CognitiveCategory;
   targetDifficulty: number;
   simulateRetry?: boolean;
+  interactiveMode?: boolean;
 }) {
   const t0 = Date.now();
   const result = await puzzleAgentGraph.invoke(
@@ -419,6 +549,7 @@ export async function runPuzzleGenerationGraph(input: {
       category: input.category,
       targetDifficulty: input.targetDifficulty,
       simulateRetry: input.simulateRetry ?? false,
+      interactiveMode: input.interactiveMode ?? false,
     },
     { recursionLimit: 10 }
   );

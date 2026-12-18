@@ -19,12 +19,20 @@ import {
   RefreshCw,
   Save,
   ShieldCheck,
+  Sparkles,
   X,
 } from "lucide-react";
-import type { AgentTraceStep, CognitiveCategory, Locale, UserRole } from "@zekalab/shared";
+import type {
+  AgentTraceStep,
+  CognitiveCategory,
+  Locale,
+  OrderingSlotsSpec,
+  UserRole,
+} from "@zekalab/shared";
 import { api } from "../lib/api";
 import { CATEGORY_META, UI_TEXT } from "../lib/i18n";
 import { useToast } from "../components/ToastProvider";
+import { InteractiveOrderingBoard } from "../components/InteractiveOrderingBoard";
 
 type GraphNodeId = AgentTraceStep["node"];
 type NodeVisualState = "idle" | "passed" | "retry" | "failed";
@@ -157,6 +165,7 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
   const [category, setCategory] = useState<CognitiveCategory>("logic");
   const [difficulty, setDifficulty] = useState(1400);
   const [simulateRetry, setSimulateRetry] = useState(true);
+  const [interactiveMode, setInteractiveMode] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [busyQuestionId, setBusyQuestionId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -273,6 +282,7 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
         category,
         targetDifficulty: clampedDifficulty,
         simulateRetry,
+        interactiveMode,
       });
       setLatestTrace(res.traceSteps);
       setSelectedRunId(res.workflowRunId);
@@ -604,6 +614,30 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
             </span>
             <span className="text-left text-[11px] font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
               {t.simulateRetry}
+            </span>
+          </button>
+
+          {/* Toggle Switch for Neuro-Symbolic Interactive Ordering Puzzle */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={interactiveMode}
+            onClick={() => setInteractiveMode((prev) => !prev)}
+            className="group flex h-9 items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs transition hover:border-[var(--border-strong)]"
+          >
+            <span
+              className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                interactiveMode ? "bg-[#5E6AD2]" : "bg-[var(--border-strong)]"
+              }`}
+            >
+              <span
+                className={`inline-block h-3 w-3 rounded-full bg-white shadow-sm transition-transform ${
+                  interactiveMode ? "translate-x-3.5" : "translate-x-0.5"
+                }`}
+              />
+            </span>
+            <span className="text-left text-[11px] font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
+              {locale === "tr" ? "Neuro-Symbolic Kısıt Tahtası" : "Neuro-Symbolic Ordering"}
             </span>
           </button>
 
@@ -959,6 +993,12 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
                         Self-Healed ({item.retry_count}×)
                       </span>
                     )}
+                    {item.visual_spec?.type === "ordering_slots" && (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-indigo-300/60 bg-indigo-50 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-700 dark:border-[#5E6AD2]/50 dark:bg-[#5E6AD2]/20 dark:text-indigo-200">
+                        <Sparkles className="h-3 w-3" />
+                        1/24 Formal Verified
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -992,9 +1032,17 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
                   </div>
                 </div>
 
-                {/* Puzzle Stem + 4 Options Grid + Blind Verifier Reasoning */}
+                {/* Puzzle Stem + Optional Interactive Board + 4 Options Grid + Blind Verifier Reasoning */}
                 <div className="space-y-4 p-4">
                   <p className="text-sm font-medium leading-relaxed text-[var(--text-primary)]">{stem}</p>
+
+                  {item.visual_spec?.type === "ordering_slots" && (
+                    <InteractiveOrderingBoard
+                      spec={item.visual_spec as unknown as OrderingSlotsSpec}
+                      locale={locale}
+                      compact
+                    />
+                  )}
 
                   {options && options.length > 0 && (
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -1033,9 +1081,12 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
 
                   {/* Blind Verifier Reasoning Box */}
                   <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] px-3.5 py-2.5">
-                    <div className="mb-1 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    <div
+                      lang="en"
+                      className="mb-1 flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-wider text-[var(--text-muted)]"
+                    >
                       <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                      Blind Verifier Reasoning
+                      BLIND VERIFIER REASONING
                     </div>
                     <p className="font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]">
                       {item.verifier_reasoning}
@@ -1051,9 +1102,9 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
       {/* 5b. Compact Recent Pipeline Runs Table */}
       <section className="surface-card overflow-hidden">
         <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] px-4 py-2.5">
-          <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+          <h3 className="flex items-center gap-2 text-xs font-bold tracking-wider text-[var(--text-secondary)]">
             <Activity className="h-3.5 w-3.5 text-[#5E6AD2]" />
-            {locale === "tr" ? "Son Pipeline Çalıştırmaları" : "Recent Pipeline Runs"}
+            <span>{locale === "tr" ? "SON PIPELINE ÇALIŞTIRMALARI" : "RECENT PIPELINE RUNS"}</span>
           </h3>
           <span className="tabular-nums text-[11px] text-[var(--text-muted)]">
             {runs.length} {locale === "tr" ? "kayıt" : "runs"}

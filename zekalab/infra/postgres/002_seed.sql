@@ -106,7 +106,7 @@ VALUES
     2,
     'Her terim bir öncekinin 2 katının 1 fazlasıdır (2n + 1): 63 × 2 + 1 = 127.',
     'Each term follows 2n + 1 (or 2^k - 1): 63 × 2 + 1 = 127.',
-    NULL
+    '{"type":"function_machine","ruleKind":"pow2_minus_1","seedInputs":[1,2,3,4,5],"targetInput":6,"hypotheses":[{"id":"h1","formula":"2n + 1","labelTr":"Doğrusal artış","labelEn":"Linear growth","isCorrect":false},{"id":"h2","formula":"2^(n+1) - 1","labelTr":"Üstel ikiye katlanan fark","labelEn":"Exponential doubling diff","isCorrect":true},{"id":"h3","formula":"n² + 2","labelTr":"Karesel dizi","labelEn":"Quadratic growth","isCorrect":false}]}'::jsonb
   ),
   (
     '33333333-3333-4333-8333-333333333305', '22222222-2222-4222-8222-222222222205', 1,
@@ -139,7 +139,7 @@ VALUES
     0,
     'Pusula yönü belirleyen ölçüm aracıdır; termometre sıcaklığı ölçen araçtır.',
     'A compass is an instrument that determines direction, just as a thermometer measures temperature.',
-    NULL
+    '{"type":"analogy_bridge","relationTr":"Ölçüm Aracı → Fiziksel Büyüklük","relationEn":"Instrument → Measured Quantity","pairs":[{"id":"p1","leftTr":"Pusula","leftEn":"Compass","rightTr":"Yön","rightEn":"Direction"},{"id":"p2","leftTr":"Termometre","leftEn":"Thermometer","rightTr":"Sıcaklık","rightEn":"Temperature"},{"id":"p3","leftTr":"Kronometre","leftEn":"Stopwatch","rightTr":"Süre","rightEn":"Duration"},{"id":"p4","leftTr":"Barometre","leftEn":"Barometer","rightTr":"Basınç","rightEn":"Pressure"}]}'::jsonb
   ),
   (
     '33333333-3333-4333-8333-333333333308', '22222222-2222-4222-8222-222222222208', 1,

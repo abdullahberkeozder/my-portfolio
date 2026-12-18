@@ -6,6 +6,7 @@ import request from "supertest";
 import { initDatabase } from "./db/client.js";
 import { createApp } from "./app.js";
 import { enforceNoAnswerLeak } from "./ai/socraticHint.js";
+import { solveOrderingConstraints } from "./ai/puzzleGraph.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const N8N_DIR = path.resolve(__dirname, "../../../n8n-workflows");
@@ -169,5 +170,54 @@ describe("ZekaLab Phase 3 — LangGraph Blind Verifier, Socratic Hint & n8n Work
       expect(parsed.nodes.length).toBeGreaterThanOrEqual(4);
       expect(Object.keys(parsed.connections).length).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it("proves unique ordering_slots solutions via Neuro-Symbolic solver and persists visual_spec in HITL queue", async () => {
+    const unique = solveOrderingConstraints({
+      type: "ordering_slots",
+      tokens: ["K", "L", "M", "N"],
+      initialOrder: ["L", "N", "K", "M"],
+      constraints: [
+        { kind: "fixed", token: "M", position: 1, labelTr: "M 1", labelEn: "M 1" },
+        { kind: "immediately_after", token: "K", target: "M", labelTr: "K>M", labelEn: "K>M" },
+        { kind: "immediately_after", token: "L", target: "N", labelTr: "L>N", labelEn: "L>N" },
+        { kind: "not_at", token: "N", position: 4, labelTr: "N!=4", labelEn: "N!=4" },
+      ],
+    });
+    expect(unique).toHaveLength(1);
+    expect(unique[0]).toEqual(["M", "K", "N", "L"]);
+
+    const ambiguous = solveOrderingConstraints({
+      type: "ordering_slots",
+      tokens: ["K", "L", "M", "N"],
+      initialOrder: ["L", "N", "K", "M"],
+      constraints: [{ kind: "fixed", token: "M", position: 1, labelTr: "M 1", labelEn: "M 1" }],
+    });
+    expect(ambiguous.length).toBeGreaterThan(1);
+
+    const genRes = await request(app)
+      .post("/api/agent/generate-question")
+      .set("X-Demo-Role", "editor")
+      .send({
+        category: "logic",
+        targetDifficulty: 1450,
+        simulateRetry: false,
+        interactiveMode: true,
+      });
+
+    expect(genRes.status).toBe(201);
+    expect(genRes.body.isValid).toBe(true);
+    expect(
+      genRes.body.traceSteps.some((s: { summary: string }) =>
+        s.summary.includes("Neuro-Symbolic solver proved unique solution")
+      )
+    ).toBe(true);
+
+    const queueRes = await request(app).get("/api/agent/review-queue").set("X-Demo-Role", "editor");
+    const created = queueRes.body.items.find(
+      (i: { question_id: string }) => i.question_id === genRes.body.questionId
+    );
+    expect(created).toBeTruthy();
+    expect(created.visual_spec?.type).toBe("ordering_slots");
   });
 });

@@ -27,8 +27,8 @@ test.describe("ZekaLab Critical E2E Journey & Visual Capture", () => {
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "arena-hero-light.png") });
 
-    // 1b. Switch Hero Preview tab to Ordering Lab, test click-to-swap, capture ordering-lab-light.png
-    await page.getByRole("tab", { name: "Ordering Lab" }).click();
+    // 1b. Switch Hero Preview tab to Ordering, Function, and Analogy Labs
+    await page.getByRole("tab", { name: "Ordering" }).click();
     await expect(page.getByText("ORDERING LAB", { exact: true })).toBeVisible();
     // Initial order: [F, H, E, G] -> swap F (slot 1) with G (slot 4) => [G, H, E, F], then swap H (2) with E (3) => [G, E, H, F]
     await page.getByRole("button", { name: /Tile F|F taşı/i }).click();
@@ -38,6 +38,25 @@ test.describe("ZekaLab Critical E2E Journey & Visual Capture", () => {
     await expect(page.getByText(/Tüm kısıtlar sağlandı|All constraints satisfied/i)).toBeVisible();
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "ordering-lab-light.png") });
+
+    // 1c. Function Machine hypothesis test
+    await page.getByRole("tab", { name: "Function" }).click();
+    await expect(page.getByText("FUNCTION MACHINE", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: /n=4/i }).click();
+    await page.getByRole("button", { name: "2^(n+1) - 1" }).click();
+    await expect(page.getByText(/Eşleşti!|Match!/i)).toBeVisible();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "function-machine-light.png") });
+
+    // 1d. Analogy Bridge matching
+    await page.getByRole("tab", { name: "Analogy" }).click();
+    await expect(page.getByText("ANALOGY BRIDGE", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: /Pusula|Compass/i }).click();
+    await page.getByRole("button", { name: /Yön|Direction/i }).click();
+    await page.getByRole("button", { name: /Termometre|Thermometer/i }).click();
+    await page.getByRole("button", { name: /Sıcaklık|Temperature/i }).click();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "analogy-bridge-light.png") });
 
     // 2. Start Adaptive Session
     await page.getByRole("button", { name: /Adaptif Oturumu Başlat|Start Adaptive Session/i }).click();
@@ -102,6 +121,22 @@ test.describe("ZekaLab Critical E2E Journey & Visual Capture", () => {
     await expect(page.getByText("Elo 1550").first()).toBeVisible();
 
     await page.getByRole("button", { name: /Onayla & Yayınla|Approve & Publish/i }).first().click();
+
+    // 8. Generate Neuro-Symbolic Interactive Ordering Puzzle and capture live HITL preview
+    await page.getByRole("switch", { name: /Neuro-Symbolic/i }).click();
+    await page.getByRole("switch", { name: /1\. Turda Belirsizlik|Simulate 1st-Pass/i }).click();
+    await page.getByRole("button", { name: /LangGraph ile Soru Üret|Generate Puzzle via LangGraph/i }).click();
+    await expect(page.getByText("1/24 Formal Verified")).toBeVisible();
+    await expect(
+      page.locator("p").filter({ hasText: /Neuro-Symbolic solver proved unique solution/i }).first()
+    ).toBeVisible();
+    // Dismiss active toasts cleanly for a crisp full-page Neuro-Symbolic screenshot
+    const dismissBtns = page.getByRole("button", { name: "Dismiss notification" });
+    while ((await dismissBtns.count()) > 0) {
+      await dismissBtns.first().click();
+    }
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "studio-neuro-symbolic-dark.png"), fullPage: true });
   });
 
   test("Ctrl+K Command Palette arrow navigation, Sound aria-pressed toggle, Toast, and dark palette capture", async ({

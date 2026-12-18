@@ -112,7 +112,15 @@ export const api = {
       dailyQuests: DailyQuest[];
     }>("/api/analytics/me", role),
 
-  generatePuzzle: (role: UserRole, payload: { category: CognitiveCategory; targetDifficulty: number; simulateRetry: boolean }) =>
+  generatePuzzle: (
+    role: UserRole,
+    payload: {
+      category: CognitiveCategory;
+      targetDifficulty: number;
+      simulateRetry: boolean;
+      interactiveMode?: boolean;
+    }
+  ) =>
     apiFetch<{
       workflowRunId: string;
       questionId: string | null;
@@ -142,6 +150,7 @@ export const api = {
         retry_count: number;
         verifier_reasoning: string;
         trace_steps: AgentTraceStep[];
+        visual_spec?: Record<string, unknown> | null;
       }>;
     }>("/api/agent/review-queue", role),
 

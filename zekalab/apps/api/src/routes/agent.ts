@@ -15,6 +15,7 @@ const GenerateQuestionSchema = z.object({
   category: CognitiveCategorySchema,
   targetDifficulty: z.number().int().min(800).max(2200).default(1300),
   simulateRetry: z.boolean().optional().default(true),
+  interactiveMode: z.boolean().optional().default(false),
 });
 
 const HintRequestSchema = z.object({
@@ -79,8 +80,13 @@ agentRouter.post("/generate-question", async (req, res, next) => {
       return;
     }
 
-    const { category, targetDifficulty, simulateRetry } = parsed.data;
-    const graphResult = await runPuzzleGenerationGraph({ category, targetDifficulty, simulateRetry });
+    const { category, targetDifficulty, simulateRetry, interactiveMode } = parsed.data;
+    const graphResult = await runPuzzleGenerationGraph({
+      category,
+      targetDifficulty,
+      simulateRetry,
+      interactiveMode,
+    });
     const workflowRunId = `run-${crypto.randomUUID().slice(0, 8)}`;
     const db = getDb();
 
@@ -99,8 +105,8 @@ agentRouter.post("/generate-question", async (req, res, next) => {
 
         const qvRes = await tx.query<{ id: string }>(
           `INSERT INTO question_versions
-             (question_id, version_num, prompt_tr, prompt_en, options_tr, options_en, correct_option_index, explanation_tr, explanation_en)
-           VALUES ($1, 1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8)
+             (question_id, version_num, prompt_tr, prompt_en, options_tr, options_en, correct_option_index, explanation_tr, explanation_en, visual_spec)
+           VALUES ($1, 1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8, $9::jsonb)
            RETURNING id`,
           [
             questionId,
@@ -111,6 +117,7 @@ agentRouter.post("/generate-question", async (req, res, next) => {
             fq.canonicalAnswerIndex,
             fq.explanationTr,
             fq.explanationEn,
+            fq.visualSpec ? JSON.stringify(fq.visualSpec) : null,
           ]
         );
 
@@ -224,6 +231,7 @@ agentRouter.get("/review-queue", authMiddleware, requireRole("editor", "admin"),
          qv.correct_option_index,
          qv.explanation_tr,
          qv.explanation_en,
+         qv.visual_spec,
          agl.workflow_run_id,
          agl.quality_score,
          agl.retry_count,
