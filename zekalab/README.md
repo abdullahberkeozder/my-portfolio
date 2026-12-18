@@ -43,10 +43,10 @@ ZekaLab is a **bilingual (`TR` / `EN`)**, **Light/Dark** workspace with a persis
 
 | View | Role | Highlights & Design Craft |
 | :--- | :--- | :--- |
-| **Arena** *(Interactive Quiz Stage)* | `player` | **Daily Quests & Active Streak Strip** (`5 Soru`, `3× Seri`, `1 Uzamsal/Raven`), split editorial hero with symmetric **2×2 pillar grid** + full-width Adaptive bar, interactive preview switcher (**`Raven 3×3`** \| **`Ordering Lab`** drag-and-drop & keyboard constraint solver), **direct-manipulation Raven hover ghost preview**, segmented pill progress bar, circular SVG countdown ring (`≤15s` amber, `≤8s` crimson), zero-reflow shadow-driven 3D answer cards (`[1]–[4]`), **Socratic Hint** callouts, **Web Audio procedural synth**, HiDPI **Canvas confetti**, and **Session Review Adaptive Difficulty & Elo Curve** (`ComposedChart`). |
+| **Arena** *(Interactive Quiz Stage)* | `player` | **Daily Quests & Active Streak Strip** (`5 Soru`, `3× Seri`, `1 Uzamsal/Raven`), split editorial hero with symmetric **2×2 pillar grid** + full-width Adaptive bar, **4-Domain Interactive Lab** (**`Raven 3×3`** \| **`Ordering Lab`** \| **`Function Machine`** \| **`Analogy Bridge`**), **direct-manipulation Raven hover ghost preview**, segmented pill progress bar, circular SVG countdown ring (`≤15s` amber, `≤8s` crimson), zero-reflow shadow-driven 3D answer cards (`[1]–[4]`), **Socratic Hint** callouts, **Web Audio procedural synth**, HiDPI **Canvas confetti**, and **Session Review Adaptive Difficulty & Elo Curve** (`ComposedChart`). |
 | **Analytics** *(Cognitive Domain Mastery)* | `player` | Composite **Zeka Index (Elo)** hero ring, **28-Day Cognitive Activity Heatmap** (PostgreSQL `generate_series` + Gaps-and-Islands streak CTE with interactive hover/focus details), strongest vs. focus domain insight, 4 color-coded cognitive pillar cards (**Logic**, **Numeric**, **Verbal**, **Spatial**) driven by PostgreSQL `PERCENT_RANK` & `DENSE_RANK`, Recharts **4-Axis Cognitive Radar**, pre-attentive semantic-colored **Elo Progression AreaChart**, and **shimmer skeleton loaders**. |
 | **Leaderboard** *(Live Standings)* | Public | **Top-3 Podium** (`2nd | 1st Gold Crown | 3rd`) seeded with realistic session/accuracy telemetry, instant player search, tier filter chips (**`GM`** / **`FM`** / **`CM`** / **`CL`**), monogram avatars with live indicator, accuracy bars, **shimmer skeleton rows**, and `onSnapshot` live Firestore sync with automatic PostgreSQL fallback. |
-| **AI Studio** *(LangGraph & HITL Ops)* | `editor` / `admin` | 4-card telemetry strip (Validity Rate, Self-Healed Runs, Total Runs, Pending Queue), single-row generation command bar with context-matched flat **Linear primary CTA**, dynamic **interactive StateGraph node diagram**, proportional **latency waterfall trace timeline**, expandable **Raw JSON Trace** viewer, **HITL ApprovalGate** cards with an accessible **TR/EN Draft Editor Modal** (focus trap, validation, `PATCH /api/agent/questions/:id`), and Linear-style **stacked toast notifications**. |
+| **AI Studio** *(Neuro-Symbolic LangGraph & HITL Ops)* | `editor` / `admin` | 4-card telemetry strip, **Neuro-Symbolic `ordering_slots` toggle** (`4! = 24` formal permutation uniqueness proof in `verifierNode`), flat **Linear primary CTA**, dynamic **interactive StateGraph node diagram**, proportional **latency waterfall trace timeline**, expandable **Raw JSON Trace** viewer, **HITL ApprovalGate** cards with **live playable `InteractiveOrderingBoard` preview** (`1/24 Formal Verified`) & accessible **TR/EN Draft Editor Modal**, and Linear-style **stacked toast notifications**. |
 
 ### Visual Gallery
 
@@ -55,6 +55,12 @@ ZekaLab is a **bilingual (`TR` / `EN`)**, **Light/Dark** workspace with a persis
 
 #### Interactive Ordering Lab — Drag-and-Drop & Keyboard Constraint Solver
 ![ZekaLab Ordering Lab](./docs/screenshots/ordering-lab-light.png)
+
+#### Numeric Function Machine — Δ1 Difference Explorer & Hypothesis Tester
+![ZekaLab Function Machine](./docs/screenshots/function-machine-light.png)
+
+#### Verbal Analogy Bridge — Semantic Pair Matcher
+![ZekaLab Analogy Bridge](./docs/screenshots/analogy-bridge-light.png)
 
 #### Active Quiz Stage — Socratic Hint & Tactile Result Drawer
 ![ZekaLab Active Quiz Stage](./docs/screenshots/arena-quiz-active.png)
@@ -70,6 +76,9 @@ ZekaLab is a **bilingual (`TR` / `EN`)**, **Light/Dark** workspace with a persis
 
 #### AI Studio (Dark Mode) — LangGraph StateGraph & Waterfall Trace
 ![ZekaLab AI Studio Dark Mode](./docs/screenshots/studio-langgraph-dark.png)
+
+#### Neuro-Symbolic AI Studio — Formal 1/24 Uniqueness Proof & Playable HITL Board
+![ZekaLab Neuro-Symbolic Studio](./docs/screenshots/studio-neuro-symbolic-dark.png)
 
 #### Command Palette (Dark Mode) — Raycast-Grade Keyboard Navigation & Toasts
 ![ZekaLab Command Palette Dark Mode](./docs/screenshots/command-palette-dark.png)
