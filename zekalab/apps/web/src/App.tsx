@@ -11,11 +11,47 @@ import {
   Flame,
   ShieldCheck,
   Sparkles,
+  Volume2,
+  VolumeX,
+  Search,
 } from "lucide-react";
-import type { Locale, UserRole } from "@zekalab/shared";
+import type { CognitiveCategory, Locale, UserRole } from "@zekalab/shared";
 import { api } from "./lib/api";
 import { UI_TEXT } from "./lib/i18n";
+import { isSoundEnabled, setSoundEnabled } from "./lib/sound";
 import { EloTierBadge, PlayerAvatar } from "./components/UiPrimitives";
+import { CommandPalette } from "./components/CommandPalette";
+import { SkeletonBlock } from "./components/Skeleton";
+import { useToast } from "./components/ToastProvider";
+
+const IS_MAC =
+  typeof navigator !== "undefined" &&
+  /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+const ALT_PREFIX = IS_MAC ? "⌥" : "Alt+";
+const CMD_KEYCAP = IS_MAC ? "⌘K" : "Ctrl+K";
+
+function cleanDisplayName(raw: string): string {
+  return raw.replace(/\s*\([^)]*demo[^)]*\)\s*/gi, "").replace(/\s*\(Admin\)\s*/gi, "").trim();
+}
+
+function getRolePillMeta(role: UserRole, locale: Locale): { label: string; cls: string } {
+  if (role === "admin") {
+    return {
+      label: "Admin",
+      cls: "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+    };
+  }
+  if (role === "editor") {
+    return {
+      label: locale === "tr" ? "Editör" : "Editor",
+      cls: "border-blue-500/35 bg-blue-500/10 text-blue-700 dark:text-blue-300",
+    };
+  }
+  return {
+    label: locale === "tr" ? "Oyuncu" : "Player",
+    cls: "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  };
+}
 
 const ArenaView = lazy(() => import("./views/ArenaView").then((m) => ({ default: m.ArenaView })));
 const AnalyticsView = lazy(() =>
@@ -30,16 +66,41 @@ type TabId = "arena" | "analytics" | "leaderboard" | "studio";
 
 export function App() {
   const qc = useQueryClient();
+  const { toast } = useToast();
   const [tab, setTab] = useState<TabId>("arena");
   const [role, setRole] = useState<UserRole>("player");
   const [locale, setLocale] = useState<Locale>("tr");
   const [dark, setDark] = useState(false);
+  const [soundEnabled, setSoundState] = useState<boolean>(() => isSoundEnabled());
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [quickLaunch, setQuickLaunch] = useState<{ category: CognitiveCategory | "all"; nonce: number } | null>(null);
+
+  const toggleSound = () => {
+    const next = !soundEnabled;
+    setSoundState(next);
+    setSoundEnabled(next);
+    toast({
+      tone: next ? "success" : "info",
+      message:
+        locale === "tr"
+          ? next
+            ? "Ses efektleri açıldı"
+            : "Ses efektleri kapatıldı"
+          : next
+            ? "Sound effects enabled"
+            : "Sound effects muted",
+    });
+  };
 
   const t = UI_TEXT[locale];
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
   }, [dark]);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   const meQuery = useQuery({
     queryKey: ["me", role],
@@ -52,18 +113,38 @@ export function App() {
     staleTime: 60_000,
   });
 
-  // Global quick view shortcuts (Alt+1..4) inspired by Linear
+  // Global quick view shortcuts (Alt+1..4) + Ctrl+K / Cmd+K Command Palette (isolated behind open modals)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!e.altKey) return;
-      if (e.key === "1") setTab("arena");
-      if (e.key === "2") setTab("analytics");
-      if (e.key === "3") setTab("leaderboard");
-      if (e.key === "4") setTab("studio");
+      const hasModalOpen = Boolean(document.querySelector('[aria-modal="true"]'));
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        // Do not open CommandPalette on top of another modal (e.g. Studio HITL Editor)
+        if (!paletteOpen && hasModalOpen) return;
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+        return;
+      }
+
+      if (paletteOpen || hasModalOpen) return;
+      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === "1") {
+        e.preventDefault();
+        setTab("arena");
+      } else if (e.key === "2") {
+        e.preventDefault();
+        setTab("analytics");
+      } else if (e.key === "3") {
+        e.preventDefault();
+        setTab("leaderboard");
+      } else if (e.key === "4") {
+        e.preventDefault();
+        setTab("studio");
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [paletteOpen]);
 
   const navItems: Array<{ id: TabId; label: string; shortcut: string; icon: React.ReactNode }> = [
     { id: "arena", label: t.navArena, shortcut: "1", icon: <Brain className="h-[18px] w-[18px]" /> },
@@ -88,8 +169,11 @@ export function App() {
               <div className="font-display text-lg font-extrabold leading-none tracking-tight">
                 ZekaLab
               </div>
-              <div className="mt-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Adaptive AI Arena
+              <div
+                lang="en"
+                className="mt-1 font-mono text-[10px] font-semibold tracking-wider text-[var(--text-muted)]"
+              >
+                ADAPTIVE AI ARENA
               </div>
             </div>
           </div>
@@ -117,58 +201,51 @@ export function App() {
                     </span>
                     {item.label}
                   </span>
-                  <span className="keycap text-[10px] opacity-70">⌥{item.shortcut}</span>
+                  <span className="keycap text-[10px] opacity-70">
+                    {ALT_PREFIX}
+                    {item.shortcut}
+                  </span>
                 </button>
               );
             })}
           </nav>
-
-          {/* Compact System Telemetry Status Card */}
-          {healthQuery.data && (
-            <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 text-xs">
-              <div className="flex items-center justify-between font-semibold">
-                <span className="inline-flex items-center gap-1.5 text-[var(--text-secondary)]">
-                  <span className="h-2 w-2 rounded-full bg-[#29CC57]" />
-                  {locale === "tr" ? "Sistem Aktif" : "System Online"}
-                </span>
-                <span className="font-mono text-[10px] text-[var(--text-muted)]">
-                  {healthQuery.data.publishedQuestions} Q
-                </span>
-              </div>
-              <div className="mt-2.5 grid grid-cols-2 gap-1.5 font-mono text-[10px] text-[var(--text-muted)]">
-                <div className="rounded-md bg-[var(--bg-canvas)] px-2 py-1">
-                  DB: <span className="font-semibold text-[var(--text-primary)]">{healthQuery.data.dbMode}</span>
-                </div>
-                <div className="rounded-md bg-[var(--bg-canvas)] px-2 py-1">
-                  AI: <span className="font-semibold text-[var(--text-primary)]">{healthQuery.data.aiMode}</span>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Bottom Profile, Demo Role & Utility Controls */}
         <div className="space-y-3 border-t border-[var(--border-hairline)] pt-4">
-          {user && (
-            <div className="flex items-center gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5">
-              <PlayerAvatar name={user.displayName} size="sm" online />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-bold">{user.displayName}</div>
-                <div className="mt-0.5 flex items-center gap-1.5">
-                  <EloTierBadge elo={user.currentElo} locale={locale} compact />
-                  <span className="tabular-nums text-[11px] font-bold text-[#1D4ED8] dark:text-[#6B9AFF]">
-                    {user.currentElo}
-                  </span>
+          {user && (() => {
+            const roleMeta = getRolePillMeta(user.role, locale);
+            const cleanName = cleanDisplayName(user.displayName);
+            return (
+              <div className="flex items-center gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5">
+                <PlayerAvatar name={cleanName} size="sm" online />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="truncate text-xs font-bold">{cleanName}</span>
+                    <span className={`shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-[9px] font-bold ${roleMeta.cls}`}>
+                      {roleMeta.label}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <EloTierBadge elo={user.currentElo} locale={locale} compact />
+                    <span className="tabular-nums text-[11px] font-bold text-[#1D4ED8] dark:text-[#6B9AFF]">
+                      {user.currentElo}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           <div className="space-y-1.5">
-            <label className="block px-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            <label
+              htmlFor="sidebar-demo-role"
+              className="block px-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]"
+            >
               {locale === "tr" ? "Demo Rolü (1 Tık)" : "Demo Role (1-Click)"}
             </label>
             <select
+              id="sidebar-demo-role"
               aria-label="Demo Role"
               value={role}
               onChange={(e) => setRole(e.target.value as UserRole)}
@@ -190,7 +267,17 @@ export function App() {
               {locale === "tr" ? "Türkçe" : "English"}
             </button>
             <button
+              onClick={toggleSound}
+              aria-pressed={soundEnabled}
+              className="flex h-9 w-10 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] transition hover:border-[var(--border-strong)]"
+              title={soundEnabled ? "Mute Sound" : "Enable Sound"}
+              aria-label="Toggle Sound"
+            >
+              {soundEnabled ? <Volume2 className="h-4 w-4 text-[#29CC57]" /> : <VolumeX className="h-4 w-4 text-[var(--text-muted)]" />}
+            </button>
+            <button
               onClick={() => setDark((d) => !d)}
+              aria-pressed={dark}
               className="flex h-9 w-10 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] transition hover:border-[var(--border-strong)]"
               title="Toggle Theme"
               aria-label="Toggle Theme"
@@ -198,6 +285,16 @@ export function App() {
               {dark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
             </button>
           </div>
+
+          {healthQuery.data && (
+            <div className="flex items-center justify-between px-1 pt-0.5 font-mono text-[10px] text-[var(--text-muted)] opacity-75">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#29CC57]" />
+                {healthQuery.data.publishedQuestions}Q · {healthQuery.data.dbMode} · {healthQuery.data.aiMode}
+              </span>
+              <span>v1.2</span>
+            </div>
+          )}
         </div>
       </aside>
 
@@ -224,7 +321,16 @@ export function App() {
               {locale.toUpperCase()}
             </button>
             <button
+              onClick={toggleSound}
+              aria-pressed={soundEnabled}
+              className="rounded-lg border border-[var(--border-hairline)] p-1.5"
+              aria-label="Toggle Sound"
+            >
+              {soundEnabled ? <Volume2 className="h-3.5 w-3.5 text-[#29CC57]" /> : <VolumeX className="h-3.5 w-3.5 text-[var(--text-muted)]" />}
+            </button>
+            <button
               onClick={() => setDark((d) => !d)}
+              aria-pressed={dark}
               className="rounded-lg border border-[var(--border-hairline)] p-1.5"
               aria-label="Toggle Theme"
             >
@@ -245,6 +351,16 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-3 text-xs">
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Open Command Palette"
+              className="inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span>{locale === "tr" ? "Komutlar" : "Commands"}</span>
+              <kbd className="keycap text-[10px]">{CMD_KEYCAP}</kbd>
+            </button>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 font-medium text-[var(--text-secondary)]">
               <ShieldCheck className="h-3.5 w-3.5 text-[#29CC57]" />
               {locale === "tr" ? "Anti-Spoiler & Blind Verifier Aktif" : "Anti-Spoiler & Blind Verifier"}
@@ -262,8 +378,14 @@ export function App() {
         <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:py-8 lg:pb-10">
           <Suspense
             fallback={
-              <div className="surface-card flex h-64 items-center justify-center text-sm text-[var(--text-muted)]">
-                Loading...
+              <div className="space-y-5">
+                <SkeletonBlock className="h-44 w-full" />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <SkeletonBlock className="h-28" />
+                  <SkeletonBlock className="h-28" />
+                  <SkeletonBlock className="h-28" />
+                  <SkeletonBlock className="h-28" />
+                </div>
               </div>
             }
           >
@@ -271,6 +393,7 @@ export function App() {
               <ArenaView
                 role={role}
                 locale={locale}
+                quickLaunch={quickLaunch}
                 onSessionFinished={() => {
                   void qc.invalidateQueries({ queryKey: ["me"] });
                   void qc.invalidateQueries({ queryKey: ["leaderboard"] });
@@ -303,6 +426,24 @@ export function App() {
           })}
         </nav>
       </div>
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        locale={locale}
+        dark={dark}
+        soundEnabled={soundEnabled}
+        role={role}
+        onNavigate={(nextTab) => setTab(nextTab)}
+        onLaunchQuiz={(cat) => {
+          setTab("arena");
+          setQuickLaunch({ category: cat, nonce: Date.now() });
+        }}
+        onChangeRole={(nextRole) => setRole(nextRole)}
+        onToggleTheme={() => setDark((d) => !d)}
+        onToggleLocale={() => setLocale((l) => (l === "tr" ? "en" : "tr"))}
+        onToggleSound={toggleSound}
+      />
     </div>
   );
 }

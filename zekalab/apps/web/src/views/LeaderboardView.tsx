@@ -147,8 +147,11 @@ const PodiumCard: React.FC<{
         >
           {entry.elo}
         </div>
-        <div className="mt-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-          Elo Rating
+        <div
+          lang="en"
+          className="mt-0.5 font-mono text-[10px] font-semibold tracking-wider text-[var(--text-muted)]"
+        >
+          ELO RATING
         </div>
       </div>
 
@@ -337,24 +340,24 @@ export const LeaderboardView: React.FC<{ role: UserRole; locale: Locale }> = ({ 
             <tbody className="divide-y divide-[var(--border-hairline)]">
               {isLoading && entries.length === 0 ? (
                 Array.from({ length: 5 }).map((_, idx) => (
-                  <tr key={idx} className="animate-pulse">
+                  <tr key={idx}>
                     <td className="px-4 py-4 sm:px-5">
-                      <div className="h-6 w-8 rounded-md bg-[var(--border-hairline)]" />
+                      <div className="skeleton-shimmer h-6 w-8 rounded-md" />
                     </td>
                     <td className="px-4 py-4 sm:px-5">
                       <div className="flex items-center gap-3">
-                        <div className="h-8 w-8 rounded-full bg-[var(--border-hairline)]" />
-                        <div className="h-4 w-32 rounded bg-[var(--border-hairline)]" />
+                        <div className="skeleton-shimmer h-8 w-8 rounded-full" />
+                        <div className="skeleton-shimmer h-4 w-32 rounded" />
                       </div>
                     </td>
                     <td className="hidden px-4 py-4 sm:table-cell sm:px-5">
-                      <div className="h-2.5 w-full rounded-full bg-[var(--border-hairline)]" />
+                      <div className="skeleton-shimmer h-2.5 w-full rounded-full" />
                     </td>
                     <td className="px-4 py-4 text-right sm:px-5">
-                      <div className="ml-auto h-4 w-8 rounded bg-[var(--border-hairline)]" />
+                      <div className="skeleton-shimmer ml-auto h-4 w-8 rounded" />
                     </td>
                     <td className="px-4 py-4 text-right sm:px-5">
-                      <div className="ml-auto h-7 w-16 rounded-lg bg-[var(--border-hairline)]" />
+                      <div className="skeleton-shimmer ml-auto h-7 w-16 rounded-lg" />
                     </td>
                   </tr>
                 ))

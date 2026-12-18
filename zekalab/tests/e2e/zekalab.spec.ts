@@ -68,16 +68,57 @@ test.describe("ZekaLab Critical E2E Journey & Visual Capture", () => {
     await page.waitForTimeout(350);
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "studio-langgraph-dark.png") });
 
-    // 7. Test HITL Draft Editor Modal (Edit -> Save Changes -> Publish)
+    // 7. Test HITL Draft Editor Modal (keyboard isolation, Edit -> Save Changes -> Toast -> Publish)
     await page.getByRole("button", { name: /Düzenle|Edit Draft/i }).first().click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
+
+    // Verify modal keyboard isolation: Alt+1 and Ctrl+K must NOT escape behind/over the HITL modal
+    await page.keyboard.press("Alt+1");
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Control+k");
+    await expect(page.getByRole("dialog", { name: /Komut Paleti|Command Palette/i })).toBeHidden();
+
     const eloInput = dialog.locator('input[type="number"]');
     await eloInput.fill("1550");
     await dialog.getByRole("button", { name: /Değişiklikleri Kaydet|Save Changes/i }).click();
     await expect(dialog).toBeHidden();
+    await expect(page.getByRole("status").first()).toBeVisible();
     await expect(page.getByText("Elo 1550").first()).toBeVisible();
 
     await page.getByRole("button", { name: /Onayla & Yayınla|Approve & Publish/i }).first().click();
+  });
+
+  test("Ctrl+K Command Palette arrow navigation, Sound aria-pressed toggle, Toast, and dark palette capture", async ({
+    page,
+  }) => {
+    fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true });
+    await page.goto("/");
+    await expect(page.getByText("ZekaLab").first()).toBeVisible();
+
+    // Verify Sound toggle updates aria-pressed & triggers toast
+    const soundBtn = page.getByRole("button", { name: "Toggle Sound" }).first();
+    await expect(soundBtn).toHaveAttribute("aria-pressed", "true");
+    await soundBtn.click();
+    await expect(soundBtn).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("status").first()).toBeVisible();
+
+    // Enable Dark Mode and capture Raycast-grade Command Palette screenshot
+    await page.getByRole("button", { name: "Toggle Theme" }).first().click();
+    await page.keyboard.press("Control+k");
+    const palette = page.getByRole("dialog", { name: /Komut Paleti|Command Palette/i });
+    await expect(palette).toBeVisible();
+    await expect(palette.getByRole("combobox")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "command-palette-dark.png") });
+
+    // Filter Leaderboard & execute with Enter
+    await palette.getByRole("combobox").fill("Liderlik");
+    await page.keyboard.press("Enter");
+
+    await expect(palette).toBeHidden();
+    await expect(page.getByRole("table")).toBeVisible();
   });
 });

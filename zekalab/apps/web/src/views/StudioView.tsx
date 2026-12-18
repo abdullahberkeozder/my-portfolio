@@ -24,6 +24,7 @@ import {
 import type { AgentTraceStep, CognitiveCategory, Locale, UserRole } from "@zekalab/shared";
 import { api } from "../lib/api";
 import { CATEGORY_META, UI_TEXT } from "../lib/i18n";
+import { useToast } from "../components/ToastProvider";
 
 type GraphNodeId = AgentTraceStep["node"];
 type NodeVisualState = "idle" | "passed" | "retry" | "failed";
@@ -148,6 +149,10 @@ function statusDotColor(state: NodeVisualState): string {
 export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role, locale }) => {
   const t = UI_TEXT[locale];
   const qc = useQueryClient();
+  const { toast } = useToast();
+  const modalRef = React.useRef<HTMLDivElement | null>(null);
+  const firstInputRef = React.useRef<HTMLTextAreaElement | null>(null);
+  const prevFocusedRef = React.useRef<HTMLElement | null>(null);
 
   const [category, setCategory] = useState<CognitiveCategory>("logic");
   const [difficulty, setDifficulty] = useState(1400);
@@ -177,12 +182,43 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
   const [savingDraft, setSavingDraft] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
+  const isModalOpen = Boolean(editingItem);
+
+  useEffect(() => {
+    if (isModalOpen) {
+      prevFocusedRef.current = document.activeElement as HTMLElement | null;
+      const timer = window.setTimeout(() => firstInputRef.current?.focus(), 10);
+      return () => window.clearTimeout(timer);
+    }
+    if (prevFocusedRef.current && document.contains(prevFocusedRef.current)) {
+      prevFocusedRef.current.focus();
+      prevFocusedRef.current = null;
+    }
+  }, [isModalOpen]);
+
   useEffect(() => {
     if (!editingItem) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !savingDraft) {
+        e.preventDefault();
         setEditingItem(null);
         setModalError(null);
+      } else if (e.key === "Tab" && modalRef.current) {
+        const focusables = Array.from(
+          modalRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -258,8 +294,23 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
       else await api.rejectQuestion(role, questionId);
       await qc.invalidateQueries({ queryKey: ["review-queue"] });
       await qc.invalidateQueries({ queryKey: ["agent-runs"] });
+      toast({
+        tone: action === "publish" ? "success" : "info",
+        message:
+          locale === "tr"
+            ? action === "publish"
+              ? "Soru onaylandı ve yayınlandı"
+              : "Taslak reddedildi"
+            : action === "publish"
+              ? "Question approved and published"
+              : "Draft rejected",
+      });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Action failed");
+      toast({
+        tone: "error",
+        message: err instanceof Error ? err.message : locale === "tr" ? "İşlem başarısız" : "Action failed",
+      });
     } finally {
       setBusyQuestionId(null);
     }
@@ -295,18 +346,47 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
   const handleSaveDraft = async (andPublish: boolean) => {
     if (!editingItem) return;
     setModalError(null);
+
+    if (!editingItem.promptTr.trim() || !editingItem.promptEn.trim()) {
+      setModalError(
+        locale === "tr"
+          ? "Soru metni hem TR hem EN sekmesinde dolu olmalıdır."
+          : "Question stem is required in both TR and EN tabs."
+      );
+      return;
+    }
+    if (
+      editingItem.optionsTr.some((o) => !o.trim()) ||
+      editingItem.optionsEn.some((o) => !o.trim())
+    ) {
+      setModalError(
+        locale === "tr"
+          ? "Tüm 4 şık hem TR hem EN sekmesinde dolu olmalıdır."
+          : "All 4 options must be filled in both TR and EN tabs."
+      );
+      return;
+    }
+    if (!editingItem.explanationTr.trim() || !editingItem.explanationEn.trim()) {
+      setModalError(
+        locale === "tr"
+          ? "Çözüm açıklaması hem TR hem EN sekmesinde dolu olmalıdır."
+          : "Explanation is required in both TR and EN tabs."
+      );
+      return;
+    }
+
     setSavingDraft(true);
     try {
       const clampedElo = Math.min(2200, Math.max(800, Number(editingItem.difficultyRating) || 1300));
       await api.updateDraftQuestion(role, editingItem.questionId, {
         difficultyRating: clampedElo,
-        promptTr: editingItem.promptTr,
-        promptEn: editingItem.promptEn,
-        optionsTr: editingItem.optionsTr,
-        optionsEn: editingItem.optionsEn,
+        promptTr: editingItem.promptTr.trim(),
+        promptEn: editingItem.promptEn.trim(),
+        optionsTr: editingItem.optionsTr.map((o) => o.trim()) as [string, string, string, string],
+        optionsEn: editingItem.optionsEn.map((o) => o.trim()) as [string, string, string, string],
         correctOptionIndex: editingItem.correctOptionIndex,
-        explanationTr: editingItem.explanationTr,
-        explanationEn: editingItem.explanationEn,
+        explanationTr: editingItem.explanationTr.trim(),
+        explanationEn: editingItem.explanationEn.trim(),
       });
       if (andPublish) {
         await api.publishQuestion(role, editingItem.questionId);
@@ -314,6 +394,17 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
       await qc.invalidateQueries({ queryKey: ["review-queue"] });
       await qc.invalidateQueries({ queryKey: ["agent-runs"] });
       setEditingItem(null);
+      toast({
+        tone: "success",
+        message:
+          locale === "tr"
+            ? andPublish
+              ? "Taslak kaydedildi ve yayınlandı"
+              : "Taslak değişiklikleri kaydedildi"
+            : andPublish
+              ? "Draft saved and published"
+              : "Draft changes saved",
+      });
     } catch (err) {
       setModalError(err instanceof Error ? err.message : "Failed to save draft");
     } finally {
@@ -326,9 +417,19 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
     try {
       await navigator.clipboard.writeText(JSON.stringify(latestTrace, null, 2));
       setCopiedJson(true);
+      toast({
+        tone: "success",
+        message: locale === "tr" ? "JSON izi panoya kopyalandı" : "Trace JSON copied to clipboard",
+      });
       window.setTimeout(() => setCopiedJson(false), 1600);
     } catch {
-      // Clipboard unavailable in restricted context
+      toast({
+        tone: "error",
+        message:
+          locale === "tr"
+            ? "Panoya erişilemedi — tarayıcı iznini kontrol edin"
+            : "Clipboard unavailable — check browser permissions",
+      });
     }
   };
 
@@ -506,12 +607,12 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
             </span>
           </button>
 
-          {/* Tactile Cobalt Primary Generate CTA */}
+          {/* Context-matched Linear Primary Generate CTA */}
           <button
             type="button"
             onClick={handleGenerate}
             disabled={generating}
-            className="btn-tactile btn-cobalt ml-auto whitespace-nowrap px-4 py-2 text-xs"
+            className="btn-tactile btn-linear-primary ml-auto whitespace-nowrap px-4 py-2 text-xs"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${generating ? "animate-spin" : ""}`} />
             {t.generateBtn}
@@ -521,8 +622,10 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
         {/* 3. Interactive Visual StateGraph Flow Diagram */}
         <div className="border-b border-[var(--border-hairline)] px-4 py-5 sm:px-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              <span>{locale === "tr" ? "Pipeline Topolojisi" : "Pipeline Topology"}</span>
+            <div className="flex items-center gap-2 font-mono text-[10px] font-semibold tracking-wider text-[var(--text-muted)]">
+              <span lang={locale === "tr" ? "en" : "en"}>
+                {locale === "tr" ? "PIPELINE TOPOLOJİSİ" : "PIPELINE TOPOLOGY"}
+              </span>
               {selectedRunId && (
                 <span className="tabular-nums rounded border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] px-1.5 py-0.5 text-[10px] normal-case text-[var(--text-secondary)]">
                   run: {shortRunId(selectedRunId)}
@@ -673,9 +776,9 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
         {latestTrace ? (
           <div className="bg-[var(--bg-surface)] px-4 py-4 sm:px-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+              <div className="flex items-center gap-2 font-mono text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
                 <Cpu className="h-4 w-4 text-[#1D4ED8] dark:text-[#6B93FF]" />
-                <span>LangGraph StateGraph Execution Trace</span>
+                <span lang="en">LANGGRAPH STATEGRAPH EXECUTION TRACE</span>
                 <span className="tabular-nums rounded border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] px-2 py-0.5 text-[10px] normal-case text-[var(--text-muted)]">
                   {latestTrace.length} {locale === "tr" ? "adım" : "spans"} · {waterfall.totalMs}ms
                 </span>
@@ -1054,6 +1157,7 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
           }}
         >
           <div
+            ref={modalRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="hitl-draft-editor-title"
@@ -1088,7 +1192,10 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
             {/* Modal Body */}
             <div className="flex-1 space-y-4 overflow-y-auto p-5">
               {modalError && (
-                <div className="flex items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-500/40 dark:bg-rose-950/40 dark:text-rose-200">
+                <div
+                  role="alert"
+                  className="flex items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-500/40 dark:bg-rose-950/40 dark:text-rose-200"
+                >
                   <AlertTriangle className="h-4 w-4 shrink-0" />
                   <span>{modalError}</span>
                 </div>
@@ -1096,11 +1203,17 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
 
               {/* TR / EN Tabs + Target Elo */}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] p-1">
+                <div
+                  role="tablist"
+                  aria-label={locale === "tr" ? "Düzenleme Dili" : "Editing Language"}
+                  className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] p-1"
+                >
                   {(["tr", "en"] as const).map((lang) => (
                     <button
                       key={lang}
                       type="button"
+                      role="tab"
+                      aria-selected={editLangTab === lang}
                       onClick={() => setEditLangTab(lang)}
                       className={`rounded-lg px-3 py-1 font-mono text-xs font-semibold transition ${
                         editLangTab === lang
@@ -1113,9 +1226,13 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
                   ))}
                 </div>
 
-                <label className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
+                <label
+                  htmlFor="hitl-difficulty-elo"
+                  className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]"
+                >
                   <span>{locale === "tr" ? "Zorluk Elo:" : "Difficulty Elo:"}</span>
                   <input
+                    id="hitl-difficulty-elo"
                     type="number"
                     min={800}
                     max={2200}
@@ -1134,10 +1251,15 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
 
               {/* Stem */}
               <div className="space-y-1.5">
-                <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                <label
+                  htmlFor="hitl-prompt-input"
+                  className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]"
+                >
                   {editLangTab === "tr" ? "Soru Metni (TR)" : "Question Stem (EN)"}
                 </label>
                 <textarea
+                  ref={firstInputRef}
+                  id="hitl-prompt-input"
                   rows={3}
                   value={editLangTab === "tr" ? editingItem.promptTr : editingItem.promptEn}
                   onChange={(e) =>
@@ -1182,7 +1304,9 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
                           {OPTION_LETTERS[idx]}
                         </span>
                         <input
+                          id={`hitl-option-${editLangTab}-${idx}`}
                           type="text"
+                          aria-label={`${editLangTab.toUpperCase()} Option ${OPTION_LETTERS[idx]}`}
                           value={currentOptions[idx]}
                           onChange={(e) => {
                             const updated = [...currentOptions] as [string, string, string, string];
@@ -1202,10 +1326,14 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
 
               {/* Explanation */}
               <div className="space-y-1.5">
-                <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                <label
+                  htmlFor="hitl-explanation-input"
+                  className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]"
+                >
                   {editLangTab === "tr" ? "Çözüm Açıklaması (TR)" : "Explanation (EN)"}
                 </label>
                 <textarea
+                  id="hitl-explanation-input"
                   rows={2}
                   value={editLangTab === "tr" ? editingItem.explanationTr : editingItem.explanationEn}
                   onChange={(e) =>
@@ -1240,7 +1368,7 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({ role,
                   type="button"
                   disabled={savingDraft}
                   onClick={() => void handleSaveDraft(false)}
-                  className="btn-tactile btn-cobalt px-4 py-2 text-xs"
+                  className="btn-tactile btn-linear-primary px-4 py-2 text-xs"
                 >
                   <Save className="h-3.5 w-3.5" />
                   {locale === "tr" ? "Değişiklikleri Kaydet" : "Save Changes"}

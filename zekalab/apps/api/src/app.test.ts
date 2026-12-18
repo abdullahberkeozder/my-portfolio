@@ -25,7 +25,8 @@ describe("ZekaLab Phase 1 — Audited Foundation Tests", () => {
     expect(res.status).toBe(200);
     expect(res.body.entries.length).toBeGreaterThanOrEqual(6);
     expect(res.body.entries[0].elo).toBeGreaterThanOrEqual(res.body.entries[1].elo);
-    expect(res.body.entries[0].sessionsCompleted).toBe(0);
+    expect(res.body.entries[0].sessionsCompleted).toBeGreaterThanOrEqual(1);
+    expect(res.body.entries[0].accuracyPct).toBeGreaterThan(0);
   });
 
   it("GET /api/me resolves 1-click demo personas via X-Demo-Role", async () => {

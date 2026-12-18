@@ -27,6 +27,7 @@ import { api } from "../lib/api";
 import { getCategoryColor, getEloTier } from "../lib/design";
 import { CATEGORY_META, UI_TEXT } from "../lib/i18n";
 import { EloTierBadge, ProgressRing } from "../components/UiPrimitives";
+import { SkeletonBlock } from "../components/Skeleton";
 
 const PILLAR_ORDER: CognitiveCategory[] = ["logic", "numeric", "verbal", "spatial"];
 
@@ -215,15 +216,15 @@ export const AnalyticsView: React.FC<{ role: UserRole; locale: Locale }> = ({ ro
   if (isLoading) {
     return (
       <div className="mx-auto max-w-[1140px] space-y-6">
-        <div className="surface-card h-40 animate-pulse p-6" />
+        <SkeletonBlock className="h-40 w-full rounded-2xl" />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="surface-card h-44 animate-pulse p-5" />
+            <SkeletonBlock key={i} className="h-44 rounded-2xl" />
           ))}
         </div>
         <div className="grid gap-6 lg:grid-cols-12">
-          <div className="surface-card h-[360px] animate-pulse lg:col-span-6" />
-          <div className="surface-card h-[360px] animate-pulse lg:col-span-6" />
+          <SkeletonBlock className="h-[360px] rounded-2xl lg:col-span-6" />
+          <SkeletonBlock className="h-[360px] rounded-2xl lg:col-span-6" />
         </div>
       </div>
     );
@@ -540,8 +541,9 @@ export const AnalyticsView: React.FC<{ role: UserRole; locale: Locale }> = ({ ro
                   tick={{ fill: "var(--text-secondary)", fontSize: 12, fontWeight: 600 }}
                 />
                 <PolarRadiusAxis
+                  angle={30}
                   domain={radarDomain}
-                  tick={{ fill: "var(--text-muted)", fontSize: 10 }}
+                  tick={false}
                   axisLine={false}
                 />
                 <Radar
@@ -587,41 +589,46 @@ export const AnalyticsView: React.FC<{ role: UserRole; locale: Locale }> = ({ ro
           </div>
 
           <div className="mt-4 h-[300px] w-full">
-            {timelineData.length >= 2 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={timelineData} margin={{ top: 12, right: 12, left: -12, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="zekalabEloGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#29CC57" stopOpacity={0.32} />
-                      <stop offset="95%" stopColor="#29CC57" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fill: "var(--text-muted)", fontSize: 11 }}
-                    axisLine={{ stroke: "rgba(148, 163, 184, 0.3)" }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    domain={["dataMin - 25", "dataMax + 25"]}
-                    tick={{ fill: "var(--text-muted)", fontSize: 11 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip content={<TimelineTooltipContent locale={locale} />} />
-                  <Area
-                    type="monotone"
-                    dataKey="elo"
-                    stroke="#29CC57"
-                    strokeWidth={2.5}
-                    fill="url(#zekalabEloGrad)"
-                    dot={{ r: 3.5, fill: "#29CC57", strokeWidth: 0 }}
-                    activeDot={{ r: 5.5, fill: "#29CC57", stroke: "#FFFFFF", strokeWidth: 2 }}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            ) : (
+            {timelineData.length >= 2 ? (() => {
+              const trendColor = netTimelineDelta >= 0 ? "#29CC57" : "#E11D48";
+              return (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={timelineData} margin={{ top: 12, right: 12, left: -12, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="zekalabEloGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor={trendColor} stopOpacity={0.32} />
+                        <stop offset="95%" stopColor={trendColor} stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" />
+                    <XAxis
+                      dataKey="label"
+                      minTickGap={28}
+                      interval="preserveStartEnd"
+                      tick={{ fill: "var(--text-muted)", fontSize: 11 }}
+                      axisLine={{ stroke: "rgba(148, 163, 184, 0.3)" }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      domain={["dataMin - 25", "dataMax + 25"]}
+                      tick={{ fill: "var(--text-muted)", fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip content={<TimelineTooltipContent locale={locale} />} />
+                    <Area
+                      type="monotone"
+                      dataKey="elo"
+                      stroke={trendColor}
+                      strokeWidth={2.5}
+                      fill="url(#zekalabEloGrad)"
+                      dot={{ r: 3.5, fill: trendColor, strokeWidth: 0 }}
+                      activeDot={{ r: 5.5, fill: trendColor, stroke: "#FFFFFF", strokeWidth: 2 }}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              );
+            })() : (
               <div className="surface-elevated flex h-full flex-col items-center justify-center p-6 text-center">
                 <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)]">
                   <TrendingUp className="h-5 w-5" />

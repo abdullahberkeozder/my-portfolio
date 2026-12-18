@@ -20,12 +20,16 @@ import {
 import type { CognitiveCategory, Locale, PublicQuestionPayload, UserRole } from "@zekalab/shared";
 import { api } from "../lib/api";
 import { CATEGORY_META, UI_TEXT } from "../lib/i18n";
-import { RavenMatrixSvg } from "../components/RavenMatrixSvg";
+import { playCelebrate, playClick, playCorrect, playHint, playWrong } from "../lib/sound";
+import { parseRavenOptionCell, RavenMatrixSvg } from "../components/RavenMatrixSvg";
+import { ConfettiBurst } from "../components/ConfettiBurst";
 import { EloTierBadge, ProgressRing } from "../components/UiPrimitives";
+import { useToast } from "../components/ToastProvider";
 
 interface ArenaViewProps {
   role: UserRole;
   locale: Locale;
+  quickLaunch?: { category: CognitiveCategory | "all"; nonce: number } | null;
   onSessionFinished: () => void;
 }
 
@@ -171,8 +175,9 @@ const CircularTimer: React.FC<{ secondsLeft: number; duration: number; paused?: 
   );
 };
 
-export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFinished }) => {
+export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch, onSessionFinished }) => {
   const t = UI_TEXT[locale];
+  const { toast } = useToast();
   const [selectedCat, setSelectedCat] = useState<CognitiveCategory | "all">("all");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -182,6 +187,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
   const [questions, setQuestions] = useState<PublicQuestionPayload[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
+  const [hoveredOptionIdx, setHoveredOptionIdx] = useState<number | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(QUESTION_DURATION_SEC);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
@@ -256,6 +262,13 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
         setStreak(rec.maxStreak);
         setSecondsLeft(Math.min(QUESTION_DURATION_SEC, Math.ceil(rec.remainingMs / 1000)));
         questionStartRef.current = Date.now();
+        toast({
+          tone: "info",
+          message:
+            locale === "tr"
+              ? `Aktif oturum kurtarıldı (Soru ${nextIdx + 1}/${rec.questions.length})`
+              : `Active session restored (Question ${nextIdx + 1}/${rec.questions.length})`,
+        });
       })
       .catch(() => {
         sessionStorage.removeItem(storageKey);
@@ -264,37 +277,53 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role]);
 
-  const startNewSession = async () => {
-    setLoading(true);
-    setError(null);
-    setSummary(null);
-    try {
-      const res = await api.startSession(role, {
-        mode: selectedCat === "all" ? "adaptive" : "category_drill",
-        categoryFilter: selectedCat === "all" ? undefined : selectedCat,
-        questionCount: selectedCat === "all" ? 5 : 3,
-      });
-      setSessionId(res.sessionId);
-      sessionStorage.setItem(`zekalab_active_session_${role}`, res.sessionId);
-      setQuestions(res.questions);
-      setCurrentIdx(0);
-      setSelectedOption(null);
-      setAnswerFeedback(null);
-      setAnswerHistory({});
-      setHints([]);
-      setEliminatedIndices([]);
-      setScore(0);
-      setStreak(0);
-      setSecondsLeft(QUESTION_DURATION_SEC);
-      questionStartRef.current = Date.now();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to start session");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const startSessionFor = useCallback(
+    async (categoryToStart: CognitiveCategory | "all") => {
+      setSelectedCat(categoryToStart);
+      setLoading(true);
+      setError(null);
+      setSummary(null);
+      try {
+        const res = await api.startSession(role, {
+          mode: categoryToStart === "all" ? "adaptive" : "category_drill",
+          categoryFilter: categoryToStart === "all" ? undefined : categoryToStart,
+          questionCount: categoryToStart === "all" ? 5 : 3,
+        });
+        playClick();
+        setSessionId(res.sessionId);
+        sessionStorage.setItem(`zekalab_active_session_${role}`, res.sessionId);
+        setQuestions(res.questions);
+        setCurrentIdx(0);
+        setSelectedOption(null);
+        setAnswerFeedback(null);
+        setAnswerHistory({});
+        setHints([]);
+        setEliminatedIndices([]);
+        setScore(0);
+        setStreak(0);
+        setSecondsLeft(QUESTION_DURATION_SEC);
+        questionStartRef.current = Date.now();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Failed to start session");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [role]
+  );
+
+  const startNewSession = () => void startSessionFor(selectedCat);
+
+  const handledLaunchNonceRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!quickLaunch) return;
+    if (handledLaunchNonceRef.current === quickLaunch.nonce) return;
+    handledLaunchNonceRef.current = quickLaunch.nonce;
+    void startSessionFor(quickLaunch.category);
+  }, [quickLaunch, startSessionFor]);
 
   const handleSubmit = useCallback(
     async (forcedTimeout = false) => {
@@ -319,6 +348,8 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
         setAnswerHistory((prev) => ({ ...prev, [currentIdx]: res.isCorrect }));
         setScore(res.totalScore);
         setStreak(res.streak);
+        if (res.isCorrect) playCorrect(res.streak);
+        else playWrong();
       } catch (e) {
         setError(e instanceof Error ? e.message : "Failed to submit answer");
       } finally {
@@ -332,6 +363,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
     if (!sessionId || !currentQuestion || answerFeedback || hints.length >= 2) return;
     try {
       const res = await api.requestHint(role, sessionId, currentQuestion.questionVersionId, locale);
+      playHint();
       setHints((prev) => [...prev, { level: res.hintLevel, text: res.hintText }]);
       if (res.eliminatedOptionIndex !== null) {
         setEliminatedIndices((prev) => [...prev, res.eliminatedOptionIndex!]);
@@ -346,6 +378,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
     if (currentIdx + 1 < questions.length) {
       setCurrentIdx((i) => i + 1);
       setSelectedOption(null);
+      setHoveredOptionIdx(null);
       setAnswerFeedback(null);
       setHints([]);
       setEliminatedIndices([]);
@@ -357,6 +390,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
     setLoading(true);
     try {
       const fin = await api.finishSession(role, sessionId);
+      playCelebrate();
       setSummary(fin);
       setSessionId(null);
       sessionStorage.removeItem(`zekalab_active_session_${role}`);
@@ -384,14 +418,25 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
     return () => window.clearInterval(timer);
   }, [sessionId, answerFeedback, isOffline, currentIdx, handleSubmit]);
 
-  // Keyboard-first quiz UX: 1-4 select, H hint, Enter submit/advance
+  // Keyboard-first quiz UX: 1-4 select, H hint, Enter submit/advance (guarded against modifiers & modals)
   useEffect(() => {
     if (!sessionId) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
+        return;
+      }
       if (!answerFeedback && ["1", "2", "3", "4"].includes(e.key)) {
         const idx = Number(e.key) - 1;
-        if (!eliminatedIndices.includes(idx)) setSelectedOption(idx);
+        if (!eliminatedIndices.includes(idx)) {
+          playClick();
+          setSelectedOption(idx);
+        }
       } else if (e.key.toLowerCase() === "h" && !answerFeedback) {
         void handleRequestHint();
       } else if (e.key === "Enter") {
@@ -411,6 +456,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
 
     return (
       <div className="mx-auto max-w-[780px] animate-zeka-pop">
+        <ConfettiBurst active={Boolean(summary && (summary.eloDelta >= 0 || summary.accuracyPct >= 60))} />
         <div className="surface-card overflow-hidden bg-white shadow-sm dark:bg-[#141517]">
           {/* Celebratory Hero Band */}
           <div className="bg-editorial-grid relative border-b border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] px-6 py-8 text-center sm:px-10">
@@ -536,42 +582,83 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
                 {t.heroDesc}
               </p>
 
-              {/* Category Mastery Cards */}
-              <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                {CATEGORY_CARDS.map((card) => {
-                  const Icon = card.icon;
-                  const active = selectedCat === card.id;
-                  const label = card.id === "all" ? t.allCategories : CATEGORY_META[card.id][locale];
+              {/* Symmetric Category Mastery Grid: Featured Full-Width Adaptive Bar + 2×2 Pillar Grid */}
+              <div className="mt-6 space-y-2.5">
+                {(() => {
+                  const adaptiveCard = CATEGORY_CARDS[0];
+                  const AdaptiveIcon = adaptiveCard.icon;
+                  const adaptiveActive = selectedCat === "all";
                   return (
                     <button
-                      key={card.id}
                       type="button"
-                      onClick={() => setSelectedCat(card.id)}
-                      className={`group flex flex-col items-start rounded-2xl border border-b-[3px] p-3.5 text-left transition-all duration-150 ${
-                        card.id === "all" ? "col-span-2 sm:col-span-1" : ""
-                      } ${
-                        active
-                          ? `${card.activeBorder} -translate-y-0.5 shadow-sm`
-                          : "border-[var(--border-hairline)] border-b-[var(--border-strong)] bg-[var(--bg-surface-elevated)] hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:bg-white dark:hover:bg-[#1C1E21]"
+                      onClick={() => setSelectedCat("all")}
+                      className={`group flex w-full items-center justify-between gap-4 rounded-2xl border p-3.5 text-left transition-all duration-150 ${
+                        adaptiveActive
+                          ? `${adaptiveCard.activeBorder} shadow-[0_3px_0_rgba(27,143,60,0.45)]`
+                          : "border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] shadow-[0_2px_0_var(--border-strong)] hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:bg-white dark:hover:bg-[#1C1E21]"
                       }`}
                     >
-                      <div className="flex w-full items-center justify-between gap-2">
+                      <div className="flex items-center gap-3">
                         <span
-                          className={`inline-flex h-8 w-8 items-center justify-center rounded-xl transition-transform duration-150 group-hover:scale-105 ${card.iconBg}`}
+                          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-150 group-hover:scale-105 ${adaptiveCard.iconBg}`}
                         >
-                          <Icon className="h-4 w-4" />
+                          <AdaptiveIcon className="h-5 w-5" />
                         </span>
-                        <span className="tabular-nums rounded-md border border-[var(--border-hairline)] bg-white/80 px-1.5 py-0.5 text-[10px] font-bold text-[var(--text-muted)] dark:bg-[#141517]/80">
-                          {card.count}Q
-                        </span>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-bold text-[var(--text-primary)]">
+                              {t.allCategories}
+                            </span>
+                            <span className="rounded-full bg-[#29CC57]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[#158034] dark:text-[#4AE073]">
+                              {locale === "tr" ? "Önerilen" : "Recommended"}
+                            </span>
+                          </div>
+                          <span className="mt-0.5 block text-[11px] leading-snug text-[var(--text-secondary)]">
+                            {locale === "tr" ? adaptiveCard.subTr : adaptiveCard.subEn}
+                          </span>
+                        </div>
                       </div>
-                      <span className="mt-2.5 text-sm font-bold text-[var(--text-primary)]">{label}</span>
-                      <span className="mt-0.5 text-[11px] leading-snug text-[var(--text-secondary)]">
-                        {locale === "tr" ? card.subTr : card.subEn}
+                      <span className="tabular-nums shrink-0 rounded-md border border-[var(--border-hairline)] bg-white/80 px-2 py-1 text-[11px] font-bold text-[var(--text-muted)] dark:bg-[#141517]/80">
+                        {adaptiveCard.count}Q
                       </span>
                     </button>
                   );
-                })}
+                })()}
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  {CATEGORY_CARDS.slice(1).map((card) => {
+                    const Icon = card.icon;
+                    const active = selectedCat === card.id;
+                    const label = card.id === "all" ? t.allCategories : CATEGORY_META[card.id][locale];
+                    return (
+                      <button
+                        key={card.id}
+                        type="button"
+                        onClick={() => setSelectedCat(card.id)}
+                        className={`group flex flex-col items-start rounded-2xl border p-3.5 text-left transition-all duration-150 ${
+                          active
+                            ? `${card.activeBorder} -translate-y-0.5 shadow-[0_3px_0_rgba(0,0,0,0.12)]`
+                            : "border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] shadow-[0_2px_0_var(--border-strong)] hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:bg-white dark:hover:bg-[#1C1E21]"
+                        }`}
+                      >
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span
+                            className={`inline-flex h-8 w-8 items-center justify-center rounded-xl transition-transform duration-150 group-hover:scale-105 ${card.iconBg}`}
+                          >
+                            <Icon className="h-4 w-4" />
+                          </span>
+                          <span className="tabular-nums rounded-md border border-[var(--border-hairline)] bg-white/80 px-1.5 py-0.5 text-[10px] font-bold text-[var(--text-muted)] dark:bg-[#141517]/80">
+                            {card.count}Q
+                          </span>
+                        </div>
+                        <span className="mt-2.5 text-sm font-bold text-[var(--text-primary)]">{label}</span>
+                        <span className="mt-0.5 text-[11px] leading-snug text-[var(--text-secondary)]">
+                          {locale === "tr" ? card.subTr : card.subEn}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {error && (
@@ -708,6 +795,11 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
             <Flame className="h-3.5 w-3.5 fill-current" />
             <span className="tabular-nums">{streak}</span>
           </div>
+          {streak >= 2 && (
+            <span className="animate-zeka-pop rounded-full border border-amber-500/40 bg-gradient-to-r from-amber-500/20 to-orange-500/20 px-2 py-0.5 font-mono text-[11px] font-extrabold text-amber-800 dark:text-amber-200">
+              {streak >= 5 ? "2×" : streak >= 3 ? "1.5×" : "COMBO"}
+            </span>
+          )}
 
           <div className="tabular-nums rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] px-2.5 py-1 text-xs font-bold text-[var(--text-primary)]">
             {score} pts
@@ -724,7 +816,24 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
             {currentQuestion.prompt[locale]}
           </p>
 
-          {currentQuestion.visualSpec && <RavenMatrixSvg spec={currentQuestion.visualSpec} />}
+          {currentQuestion.visualSpec && (
+            <RavenMatrixSvg
+              spec={currentQuestion.visualSpec}
+              previewCell={
+                !answerFeedback && hoveredOptionIdx !== null && currentQuestion.options[hoveredOptionIdx]
+                  ? parseRavenOptionCell(
+                      currentQuestion.options[hoveredOptionIdx][locale],
+                      currentQuestion.visualSpec
+                    )
+                  : !answerFeedback && selectedOption !== null && currentQuestion.options[selectedOption]
+                    ? parseRavenOptionCell(
+                        currentQuestion.options[selectedOption][locale],
+                        currentQuestion.visualSpec
+                      )
+                    : null
+              }
+            />
+          )}
 
           {/* Warm Amber Socratic Hint Callouts */}
           {hints.length > 0 && (
@@ -738,8 +847,11 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
                     <Lightbulb className="h-3.5 w-3.5" />
                   </span>
                   <div>
-                    <span className="font-mono text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
-                      Socratic Hint L{h.level}:{" "}
+                    <span
+                      lang="en"
+                      className="font-mono text-xs font-bold tracking-wide text-amber-800 dark:text-amber-300"
+                    >
+                      SOCRATIC HINT L{h.level}:{" "}
                     </span>
                     <span>{h.text}</span>
                   </div>
@@ -759,21 +871,21 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
               );
 
               let cardStyle =
-                "border-[var(--border-hairline)] border-b-[var(--border-strong)] bg-white text-[var(--text-primary)] hover:-translate-y-0.5 hover:border-blue-300 hover:border-b-blue-400 hover:bg-blue-50/30 active:translate-y-[2px] active:border-b-2 dark:bg-[#141517] dark:hover:border-blue-500/50 dark:hover:bg-blue-950/20";
+                "border-[var(--border-hairline)] bg-white text-[var(--text-primary)] shadow-[0_3px_0_var(--border-strong)] hover:-translate-y-0.5 hover:border-blue-300 hover:bg-blue-50/30 hover:shadow-[0_3px_0_#93C5FD] active:translate-y-[2px] active:shadow-[0_1px_0_#93C5FD] dark:bg-[#141517] dark:hover:border-blue-500/50 dark:hover:bg-blue-950/20";
               let keycapStyle = "";
 
               if (isCorrectOpt) {
                 cardStyle =
-                  "border-[#22B34B] border-b-[#1B8F3C] bg-emerald-50 text-emerald-950 dark:border-[#29CC57] dark:border-b-[#1B913C] dark:bg-emerald-950/45 dark:text-emerald-100";
+                  "border-[#22B34B] bg-emerald-50 text-emerald-950 shadow-[0_3px_0_#1B8F3C] dark:border-[#29CC57] dark:bg-emerald-950/45 dark:text-emerald-100 dark:shadow-[0_3px_0_#1B913C]";
                 keycapStyle =
                   "!border-[#22B34B] !border-b-[#1B8F3C] !bg-[#29CC57] !text-[#092612]";
               } else if (isWrongSelected) {
                 cardStyle =
-                  "border-rose-500 border-b-rose-700 bg-rose-50 text-rose-950 dark:border-rose-500 dark:border-b-rose-800 dark:bg-rose-950/45 dark:text-rose-100";
+                  "border-rose-500 bg-rose-50 text-rose-950 shadow-[0_3px_0_#BE123C] dark:border-rose-500 dark:bg-rose-950/45 dark:text-rose-100 dark:shadow-[0_3px_0_#9F1239]";
                 keycapStyle = "!border-rose-600 !border-b-rose-800 !bg-rose-500 !text-white";
-              } else if (isSelected) {
+              } else if (!answerFeedback && isSelected) {
                 cardStyle =
-                  "border-[#1D4ED8] border-b-[#172E83] bg-blue-50/80 text-[#19232D] dark:border-[#4F7DF3] dark:border-b-[#2C55C9] dark:bg-blue-950/40 dark:text-[#F7F8F8]";
+                  "border-[#1D4ED8] bg-blue-50/80 text-[#19232D] shadow-[0_3px_0_#172E83] dark:border-[#4F7DF3] dark:bg-blue-950/40 dark:text-[#F7F8F8] dark:shadow-[0_3px_0_#2C55C9]";
                 keycapStyle = "!border-[#1E40AF] !border-b-[#172E83] !bg-[#1D4ED8] !text-white";
               }
 
@@ -781,8 +893,19 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
                 <button
                   key={idx}
                   disabled={Boolean(answerFeedback) || isEliminated}
-                  onClick={() => setSelectedOption(idx)}
-                  className={`flex min-h-[58px] items-center justify-between gap-3 rounded-2xl border border-b-4 px-4 py-3.5 text-left text-[15px] font-medium transition-all duration-100 disabled:cursor-default ${cardStyle} ${
+                  onMouseEnter={() => {
+                    if (!answerFeedback && !isEliminated) setHoveredOptionIdx(idx);
+                  }}
+                  onMouseLeave={() => setHoveredOptionIdx(null)}
+                  onFocus={() => {
+                    if (!answerFeedback && !isEliminated) setHoveredOptionIdx(idx);
+                  }}
+                  onBlur={() => setHoveredOptionIdx(null)}
+                  onClick={() => {
+                    playClick();
+                    setSelectedOption(idx);
+                  }}
+                  className={`flex min-h-[58px] items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 text-left text-[15px] font-medium transition-all duration-100 disabled:cursor-default ${cardStyle} ${
                     isEliminated ? "opacity-40 line-through hover:translate-y-0" : ""
                   }`}
                 >
