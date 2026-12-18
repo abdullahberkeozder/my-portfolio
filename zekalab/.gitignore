@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Open-source reference repos (local study only)
+_references/
+
+# Build outputs
+dist/
+build/
+.vite/
+
+# Local data & env
+.env
+.env.local
+.env.*.local
+apps/api/data/
+*.log
+
+# Firebase & test artifacts
+.firebase/
+firebase-debug.log
+firestore-debug.log
+playwright-report/
+test-results/
+coverage/
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,24 @@
+{
+  "name": "zekalab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ZekaLab — AI-Powered Adaptive Cognitive Quiz, Live Mini-Tournament & Agentic Puzzle Studio",
+  "workspaces": [
+    "packages/shared",
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace=@zekalab/api run dev",
+    "dev:web": "npm --workspace=@zekalab/web run dev",
+    "build": "npm --workspace=@zekalab/shared run build && npm --workspace=@zekalab/api run build && npm --workspace=@zekalab/web run build",
+    "test:api": "npm --workspace=@zekalab/api run test",
+    "test:e2e": "npx playwright test",
+    "test:rules": "firebase emulators:exec --only firestore \"npx vitest run firebase/firestore.rules.test.ts\"",
+    "bench:sql": "npx --workspace=@zekalab/api tsx src/scripts/benchmarkSql.ts",
+    "typecheck": "npm --workspace=@zekalab/shared run typecheck && npm --workspace=@zekalab/api run typecheck && npm --workspace=@zekalab/web run typecheck"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

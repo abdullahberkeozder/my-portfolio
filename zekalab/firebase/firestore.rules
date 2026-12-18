@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Real-time Leaderboards: public read, ZERO client writes (Node.js Admin SDK only)
+    match /leaderboards/{period}/entries/{uid} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Public aggregate counters (active players, verified answers, published questions)
+    match /public_stats/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Live session projection: strictly owner-read only, ZERO client writes
+    match /live_sessions/{sessionId} {
+      allow read: if request.auth != null && request.auth.uid == resource.data.uid;
+      allow write: if false;
+    }
+
+    // Deny-by-default for any other collection
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,94 @@
+import { z } from "zod";
+
+export const CognitiveCategorySchema = z.enum([
+  "logic",
+  "numeric",
+  "verbal",
+  "spatial",
+]);
+export type CognitiveCategory = z.infer<typeof CognitiveCategorySchema>;
+
+export const UserRoleSchema = z.enum(["player", "editor", "admin"]);
+export type UserRole = z.infer<typeof UserRoleSchema>;
+
+export const LocaleSchema = z.enum(["tr", "en"]);
+export type Locale = z.infer<typeof LocaleSchema>;
+
+export const QuestionStatusSchema = z.enum([
+  "draft",
+  "pending_review",
+  "published",
+  "archived",
+]);
+export type QuestionStatus = z.infer<typeof QuestionStatusSchema>;
+
+export interface LocalizedText {
+  tr: string;
+  en: string;
+}
+
+/**
+ * Sanitized question payload sent to clients during an active session.
+ * Anti-spoiler guarantee: NEVER includes correctOptionIndex or explanation.
+ */
+export interface PublicQuestionPayload {
+  questionId: string;
+  questionVersionId: string;
+  category: CognitiveCategory;
+  difficultyRating: number;
+  prompt: LocalizedText;
+  options: [LocalizedText, LocalizedText, LocalizedText, LocalizedText];
+  cognitiveTags: string[];
+  visualSpec?: Record<string, unknown> | null;
+}
+
+export interface LeaderboardEntry {
+  uid: string;
+  displayName: string;
+  elo: number;
+  rank: number;
+  accuracyPct: number;
+  sessionsCompleted: number;
+  updatedAt: string;
+}
+
+export interface LiveSessionProjection {
+  sessionId: string;
+  uid: string;
+  status: "active" | "finished" | "expired";
+  currentIndex: number;
+  totalQuestions: number;
+  scoreSoFar: number;
+  streak: number;
+  expiresAt: string;
+}
+
+export interface CategoryAnalytics {
+  category: CognitiveCategory;
+  elo: number;
+  categoryRank: number;
+  percentile: number;
+  attempts: number;
+  accuracyPct: number;
+  avgResponseMs: number;
+}
+
+export interface AgentTraceStep {
+  node: "generatorNode" | "verifierNode" | "calibratorNode" | "rejectNode";
+  status: "passed" | "retry" | "failed";
+  latencyMs: number;
+  summary: string;
+  attempt: number;
+}
+
+export const GeneratedPuzzleSchema = z.object({
+  stemTr: z.string().min(15),
+  stemEn: z.string().min(15),
+  optionsTr: z.tuple([z.string(), z.string(), z.string(), z.string()]),
+  optionsEn: z.tuple([z.string(), z.string(), z.string(), z.string()]),
+  canonicalAnswerIndex: z.number().int().min(0).max(3),
+  explanationTr: z.string().min(15),
+  explanationEn: z.string().min(15),
+  cognitiveTags: z.array(z.string()).min(1).max(4),
+});
+export type GeneratedPuzzle = z.infer<typeof GeneratedPuzzleSchema>;

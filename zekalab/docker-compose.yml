@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: zekalab-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zekalab
+      POSTGRES_PASSWORD: zekalab_dev
+      POSTGRES_DB: zekalab
+    ports:
+      - "5432:5432"
+    volumes:
+      - zekalab_pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+      - ./infra/postgres/002_seed.sql:/docker-entrypoint-initdb.d/002_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zekalab -d zekalab"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: zekalab-n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      N8N_HOST: localhost
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      GENERIC_TIMEZONE: Europe/Istanbul
+      ZEKALAB_API_URL: http://host.docker.internal:4000
+      N8N_WEBHOOK_SECRET: zekalab-dev-webhook-secret
+    volumes:
+      - zekalab_n8n:/home/node/.n8n
+      - ./n8n-workflows:/home/node/workflows:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  zekalab_pgdata:
+  zekalab_n8n:
