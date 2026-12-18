@@ -178,3 +178,7 @@ vite.config.ts.timestamp-*
 # Deprecated local copy (superseded by novablog-enterprise-backend)
 /springboot2026/
 
+# ZekaLab showcase screenshots embedded in README.md
+!zekalab/docs/screenshots/
+!zekalab/docs/screenshots/**
+
