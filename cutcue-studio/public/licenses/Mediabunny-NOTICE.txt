@@ -1,0 +1,5 @@
+CutCue Studio includes Mediabunny 1.66.8, by Vanilagy, under the Mozilla Public
+License 2.0. The license is in Mediabunny-MPL-2.0.txt in this directory.
+
+The exact version's package includes its corresponding source code:
+https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz

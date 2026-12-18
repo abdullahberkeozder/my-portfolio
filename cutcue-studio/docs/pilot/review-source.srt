@@ -1,0 +1,11 @@
+1
+00:00:01,500 --> 00:00:02,500
+Before the edit.
+
+2
+00:00:04,500 --> 00:00:05,000
+Removed scene.
+
+3
+00:00:07,500 --> 00:00:07,900
+This transferred subtitle is too fast.
