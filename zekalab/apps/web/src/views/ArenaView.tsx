@@ -1,9 +1,27 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Flame, Lightbulb, Play, RotateCcw, Sparkles, CheckCircle2, XCircle, Clock } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  Brain,
+  CheckCircle2,
+  Flame,
+  Grid3x3,
+  Layers,
+  Lightbulb,
+  Play,
+  RotateCcw,
+  Sigma,
+  Sparkles,
+  Trophy,
+  WifiOff,
+  XCircle,
+  type LucideIcon,
+} from "lucide-react";
 import type { CognitiveCategory, Locale, PublicQuestionPayload, UserRole } from "@zekalab/shared";
 import { api } from "../lib/api";
 import { CATEGORY_META, UI_TEXT } from "../lib/i18n";
 import { RavenMatrixSvg } from "../components/RavenMatrixSvg";
+import { EloTierBadge, ProgressRing } from "../components/UiPrimitives";
 
 interface ArenaViewProps {
   role: UserRole;
@@ -12,6 +30,146 @@ interface ArenaViewProps {
 }
 
 const QUESTION_DURATION_SEC = 45;
+
+const PREVIEW_RAVEN_SPEC: Record<string, unknown> = {
+  type: "raven_3x3",
+  rule: "ROT +45° · DOTS +1",
+  rows: [
+    [
+      { shape: "arrow", rot: 0, dots: 1, color: "#1D4ED8" },
+      { shape: "arrow", rot: 45, dots: 2, color: "#1D4ED8" },
+      { shape: "arrow", rot: 90, dots: 3, color: "#1D4ED8" },
+    ],
+    [
+      { shape: "arrow", rot: 90, dots: 1, color: "#0D9488" },
+      { shape: "arrow", rot: 135, dots: 2, color: "#0D9488" },
+      { shape: "arrow", rot: 180, dots: 3, color: "#0D9488" },
+    ],
+    [
+      { shape: "arrow", rot: 180, dots: 1, color: "#E11D48" },
+      { shape: "arrow", rot: 225, dots: 2, color: "#E11D48" },
+      null,
+    ],
+  ],
+};
+
+const CATEGORY_CARDS: Array<{
+  id: CognitiveCategory | "all";
+  icon: LucideIcon;
+  iconBg: string;
+  activeBorder: string;
+  subTr: string;
+  subEn: string;
+  count: number;
+}> = [
+  {
+    id: "all",
+    icon: Layers,
+    iconBg: "bg-[#29CC57]/15 text-[#1B8F3C] dark:bg-[#29CC57]/20 dark:text-[#29CC57]",
+    activeBorder:
+      "border-[#22B34B] border-b-[#1B8F3C] bg-[#29CC57]/[0.07] dark:border-[#29CC57] dark:border-b-[#1B913C] dark:bg-[#29CC57]/10",
+    subTr: "Karma Glicko-2 akışı",
+    subEn: "Mixed Glicko-2 flow",
+    count: 5,
+  },
+  {
+    id: "logic",
+    icon: Brain,
+    iconBg: "bg-blue-500/15 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400",
+    activeBorder:
+      "border-blue-500 border-b-blue-700 bg-blue-500/[0.06] dark:border-blue-400 dark:border-b-blue-600 dark:bg-blue-500/10",
+    subTr: "Çıkarım ve önermeler",
+    subEn: "Deduction & syllogisms",
+    count: 3,
+  },
+  {
+    id: "numeric",
+    icon: Sigma,
+    iconBg: "bg-teal-500/15 text-teal-600 dark:bg-teal-500/20 dark:text-teal-400",
+    activeBorder:
+      "border-teal-500 border-b-teal-700 bg-teal-500/[0.06] dark:border-teal-400 dark:border-b-teal-600 dark:bg-teal-500/10",
+    subTr: "Örüntü ve sayı dizileri",
+    subEn: "Sequences & patterns",
+    count: 3,
+  },
+  {
+    id: "verbal",
+    icon: BookOpen,
+    iconBg: "bg-amber-500/15 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400",
+    activeBorder:
+      "border-amber-500 border-b-amber-700 bg-amber-500/[0.07] dark:border-amber-400 dark:border-b-amber-600 dark:bg-amber-500/10",
+    subTr: "Analoji ve anlam bağı",
+    subEn: "Analogies & semantics",
+    count: 3,
+  },
+  {
+    id: "spatial",
+    icon: Grid3x3,
+    iconBg: "bg-rose-500/15 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400",
+    activeBorder:
+      "border-rose-500 border-b-rose-700 bg-rose-500/[0.06] dark:border-rose-400 dark:border-b-rose-600 dark:bg-rose-500/10",
+    subTr: "Raven 3×3 matrisleri",
+    subEn: "Raven 3×3 matrices",
+    count: 3,
+  },
+];
+
+const CircularTimer: React.FC<{ secondsLeft: number; duration: number; paused?: boolean }> = ({
+  secondsLeft,
+  duration,
+  paused = false,
+}) => {
+  const size = 42;
+  const strokeWidth = 3.5;
+  const r = (size - strokeWidth) / 2;
+  const circ = 2 * Math.PI * r;
+  const pct = Math.max(0, Math.min(1, secondsLeft / duration));
+  const offset = circ * (1 - pct);
+
+  const isCritical = secondsLeft <= 8;
+  const isWarning = secondsLeft <= 15 && !isCritical;
+  const strokeColor = isCritical ? "#DC2626" : isWarning ? "#D97706" : "#1D4ED8";
+  const textClass = isCritical
+    ? "text-rose-600 dark:text-rose-400 animate-pulse"
+    : isWarning
+      ? "text-amber-600 dark:text-amber-400"
+      : "text-[var(--text-primary)]";
+
+  return (
+    <div
+      className={`relative inline-flex shrink-0 items-center justify-center ${paused ? "opacity-60" : ""}`}
+      style={{ width: size, height: size }}
+      aria-label={`${secondsLeft}s`}
+    >
+      <svg width={size} height={size} className="-rotate-90">
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={strokeWidth}
+          className="text-black/[0.07] dark:text-white/[0.1]"
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          strokeDashoffset={offset}
+          className="transition-all duration-500 ease-linear"
+        />
+      </svg>
+      <span className={`tabular-nums absolute text-[11px] font-bold leading-none ${textClass}`}>
+        {secondsLeft}s
+      </span>
+    </div>
+  );
+};
 
 export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFinished }) => {
   const t = UI_TEXT[locale];
@@ -27,6 +185,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
   const [secondsLeft, setSecondsLeft] = useState(QUESTION_DURATION_SEC);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
+  const [answerHistory, setAnswerHistory] = useState<Record<number, boolean>>({});
 
   const [hints, setHints] = useState<Array<{ level: number; text: string }>>([]);
   const [eliminatedIndices, setEliminatedIndices] = useState<number[]>([]);
@@ -71,6 +230,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
 
     setSessionId(null);
     setQuestions([]);
+    setAnswerHistory({});
     setSummary(null);
     setError(null);
 
@@ -84,9 +244,14 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
           return;
         }
         const nextIdx = Math.min(rec.answered.length, Math.max(0, rec.questions.length - 1));
+        const restoredHistory: Record<number, boolean> = {};
+        rec.answered.forEach((a, idx) => {
+          restoredHistory[idx] = a.is_correct;
+        });
         setSessionId(rec.sessionId);
         setQuestions(rec.questions);
         setCurrentIdx(nextIdx);
+        setAnswerHistory(restoredHistory);
         setScore(rec.totalScore);
         setStreak(rec.maxStreak);
         setSecondsLeft(Math.min(QUESTION_DURATION_SEC, Math.ceil(rec.remainingMs / 1000)));
@@ -117,6 +282,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
       setCurrentIdx(0);
       setSelectedOption(null);
       setAnswerFeedback(null);
+      setAnswerHistory({});
       setHints([]);
       setEliminatedIndices([]);
       setScore(0);
@@ -150,6 +316,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
           awardedPoints: res.awardedPoints,
           explanation: res.explanation,
         });
+        setAnswerHistory((prev) => ({ ...prev, [currentIdx]: res.isCorrect }));
         setScore(res.totalScore);
         setStreak(res.streak);
       } catch (e) {
@@ -158,7 +325,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
         setLoading(false);
       }
     },
-    [sessionId, currentQuestion, answerFeedback, loading, selectedOption, role]
+    [sessionId, currentQuestion, answerFeedback, loading, selectedOption, role, currentIdx]
   );
 
   const handleRequestHint = useCallback(async () => {
@@ -215,7 +382,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [sessionId, answerFeedback, currentIdx, handleSubmit]);
+  }, [sessionId, answerFeedback, isOffline, currentIdx, handleSubmit]);
 
   // Keyboard-first quiz UX: 1-4 select, H hint, Enter submit/advance
   useEffect(() => {
@@ -236,278 +403,503 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, onSessionFin
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [sessionId, answerFeedback, eliminatedIndices, selectedOption, handleRequestHint, handleSubmit, handleNextOrFinish]);
 
-  // 1. Summary Screen
+  // 1. Celebratory Summary Screen
   if (summary) {
+    const positive = summary.eloDelta >= 0;
+    const accuracyColor =
+      summary.accuracyPct >= 75 ? "#29CC57" : summary.accuracyPct >= 45 ? "#D97706" : "#DC2626";
+
     return (
-      <div className="mx-auto max-w-[720px] rounded-2xl border border-[#E4E8EE] bg-white p-8 shadow-sm dark:border-[#27323F] dark:bg-[#182028]">
-        <div className="flex items-center gap-3">
-          <Sparkles className="h-7 w-7 text-amber-500" />
-          <h2 className="text-2xl font-bold">{t.sessionComplete}</h2>
-        </div>
-
-        <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <div className="rounded-xl border border-[#E4E8EE] bg-[#F8F9FA] p-4 dark:border-[#27323F] dark:bg-[#0F1419]">
-            <div className="text-xs text-[#5B6472] dark:text-[#9CA3AF]">{t.totalScore}</div>
-            <div className="tabular-nums mt-1 text-2xl font-bold">{summary.totalScore}</div>
-          </div>
-          <div className="rounded-xl border border-[#E4E8EE] bg-[#F8F9FA] p-4 dark:border-[#27323F] dark:bg-[#0F1419]">
-            <div className="text-xs text-[#5B6472] dark:text-[#9CA3AF]">{t.accuracy}</div>
-            <div className="tabular-nums mt-1 text-2xl font-bold">{summary.accuracyPct}%</div>
-          </div>
-          <div className="rounded-xl border border-[#E4E8EE] bg-[#F8F9FA] p-4 dark:border-[#27323F] dark:bg-[#0F1419]">
-            <div className="text-xs text-[#5B6472] dark:text-[#9CA3AF]">{t.eloDelta}</div>
-            <div
-              className={`tabular-nums mt-1 text-2xl font-bold ${
-                summary.eloDelta >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600"
-              }`}
-            >
-              {summary.eloDelta >= 0 ? `+${summary.eloDelta}` : summary.eloDelta}
+      <div className="mx-auto max-w-[780px] animate-zeka-pop">
+        <div className="surface-card overflow-hidden bg-white shadow-sm dark:bg-[#141517]">
+          {/* Celebratory Hero Band */}
+          <div className="bg-editorial-grid relative border-b border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] px-6 py-8 text-center sm:px-10">
+            <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-b-4 border-amber-300 border-b-amber-500 bg-amber-50 text-amber-600 shadow-sm dark:border-amber-600/50 dark:border-b-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+              <Trophy className="h-7 w-7" />
             </div>
-            <div className="tabular-nums text-xs text-[#5B6472] dark:text-[#9CA3AF]">
-              {summary.eloBefore} → {summary.eloAfter}
+
+            <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+              {t.sessionComplete}
+            </h2>
+            <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
+              {locale === "tr"
+                ? `${summary.totalAnswered} sorudan ${summary.totalCorrect} doğru · Glicko-2 derecelendirmen güncellendi`
+                : `${summary.totalCorrect} of ${summary.totalAnswered} correct · Glicko-2 rating updated`}
+            </p>
+
+            {/* Big Animated Elo Delta Hero Pill */}
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              <span
+                className={`animate-zeka-pop inline-flex items-center gap-2 rounded-full border-2 px-5 py-2 font-mono text-xl font-extrabold tabular-nums shadow-sm ${
+                  positive
+                    ? "border-[#22B34B] bg-[#29CC57]/15 text-[#137A30] dark:border-[#29CC57] dark:text-[#4AE073]"
+                    : "border-rose-400 bg-rose-500/12 text-rose-700 dark:border-rose-500 dark:text-rose-300"
+                }`}
+              >
+                <Sparkles className="h-5 w-5" />
+                {positive ? `+${summary.eloDelta}` : summary.eloDelta} ELO
+              </span>
+              <EloTierBadge elo={summary.eloAfter} locale={locale} />
             </div>
           </div>
-          <div className="rounded-xl border border-[#E4E8EE] bg-[#F8F9FA] p-4 dark:border-[#27323F] dark:bg-[#0F1419]">
-            <div className="text-xs text-[#5B6472] dark:text-[#9CA3AF]">{t.maxStreak}</div>
-            <div className="tabular-nums mt-1 text-2xl font-bold text-amber-600">{summary.maxStreak}</div>
-          </div>
-        </div>
 
-        <button
-          onClick={() => setSummary(null)}
-          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
-        >
-          <RotateCcw className="h-4 w-4" />
-          {t.playAgain}
-        </button>
-      </div>
-    );
-  }
+          {/* 4 KPI Cards */}
+          <div className="p-6 sm:p-8">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="surface-elevated flex flex-col items-center justify-center p-4 text-center">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  {t.totalScore}
+                </div>
+                <div className="tabular-nums mt-2 text-2xl font-extrabold text-[var(--text-primary)]">
+                  {summary.totalScore}
+                </div>
+                <div className="mt-0.5 text-[11px] font-medium text-[var(--text-secondary)]">pts</div>
+              </div>
 
-  // 2. Pre-Session Hero & Category Picker
-  if (!sessionId || !currentQuestion) {
-    return (
-      <div className="mx-auto max-w-[780px] space-y-6">
-        <div className="rounded-2xl border border-[#E4E8EE] bg-white p-8 shadow-sm dark:border-[#27323F] dark:bg-[#182028]">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
-            <Sparkles className="h-3.5 w-3.5" />
-            Glicko-2 · Firebase · PostgreSQL · LangGraph
-          </span>
-          <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">{t.heroTitle}</h1>
-          <p className="mt-3 text-base leading-relaxed text-[#5B6472] dark:text-[#9CA3AF]">{t.heroDesc}</p>
+              <div className="surface-elevated flex flex-col items-center justify-center p-4 text-center">
+                <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  {t.accuracy}
+                </div>
+                <ProgressRing percent={summary.accuracyPct} color={accuracyColor} size={62} strokeWidth={6}>
+                  <span className="tabular-nums text-xs font-extrabold text-[var(--text-primary)]">
+                    {summary.accuracyPct}%
+                  </span>
+                </ProgressRing>
+              </div>
 
-          <div className="mt-6 flex flex-wrap gap-2">
-            {(["all", "logic", "numeric", "verbal", "spatial"] as const).map((cat) => {
-              const active = selectedCat === cat;
-              return (
-                <button
-                  key={cat}
-                  onClick={() => setSelectedCat(cat)}
-                  className={`rounded-lg border px-3.5 py-2 text-sm font-medium transition ${
-                    active
-                      ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
-                      : "border-[#E4E8EE] bg-[#F8F9FA] text-[#111827] hover:border-blue-300 dark:border-[#27323F] dark:bg-[#0F1419] dark:text-[#F3F4F6]"
+              <div className="surface-elevated flex flex-col items-center justify-center p-4 text-center">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  {t.eloDelta}
+                </div>
+                <div className="tabular-nums mt-2 flex items-center gap-1.5 text-lg font-extrabold text-[var(--text-primary)]">
+                  <span className="text-[var(--text-secondary)]">{summary.eloBefore}</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                  <span className={positive ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>
+                    {summary.eloAfter}
+                  </span>
+                </div>
+                <div
+                  className={`tabular-nums mt-0.5 text-xs font-bold ${
+                    positive ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
                   }`}
                 >
-                  {cat === "all" ? t.allCategories : CATEGORY_META[cat][locale]}
-                </button>
-              );
-            })}
-          </div>
+                  {positive ? `+${summary.eloDelta}` : summary.eloDelta}
+                </div>
+              </div>
 
-          {error && (
-            <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
-              {error}
+              <div className="surface-elevated flex flex-col items-center justify-center p-4 text-center">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  {t.maxStreak}
+                </div>
+                <div className="tabular-nums mt-2 flex items-center gap-1 text-2xl font-extrabold text-amber-600 dark:text-amber-400">
+                  <Flame className="h-5 w-5 fill-current" />
+                  {summary.maxStreak}
+                </div>
+                <div className="mt-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                  {locale === "tr" ? "üst üste" : "in a row"}
+                </div>
+              </div>
             </div>
-          )}
 
-          <div className="mt-6 flex flex-wrap items-center gap-4">
-            <button
-              onClick={startNewSession}
-              disabled={loading}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-60"
-            >
-              <Play className="h-4 w-4 fill-current" />
-              {t.startAdaptive}
-            </button>
-            <span className="text-xs text-[#5B6472] dark:text-[#9CA3AF]">{t.keyboardHint}</span>
+            <div className="mt-7 flex justify-center">
+              <button
+                onClick={() => setSummary(null)}
+                className="btn-tactile btn-brilliant px-7 py-3.5 text-sm"
+              >
+                <RotateCcw className="h-4 w-4" />
+                {t.playAgain}
+              </button>
+            </div>
           </div>
         </div>
       </div>
     );
   }
 
-  // 3. Active Keyboard-First Quiz Stage
+  // 2. Pre-Session Split Editorial Hero & Category Mastery Cards
+  if (!sessionId || !currentQuestion) {
+    return (
+      <div className="mx-auto max-w-[1040px]">
+        <div className="surface-card overflow-hidden bg-white shadow-sm dark:bg-[#141517]">
+          <div className="grid grid-cols-1 items-center gap-8 p-6 sm:p-9 lg:grid-cols-12 lg:gap-10">
+            {/* Left Column: Editorial Hero + Tactile Category Cards + Primary CTA */}
+            <div className="lg:col-span-7">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#22B34B]/30 bg-[#29CC57]/12 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#158034] dark:border-[#29CC57]/35 dark:text-[#4AE073]">
+                <Sparkles className="h-3.5 w-3.5" />
+                {locale === "tr" ? "İnteraktif Bilişsel Arena" : "Interactive Cognitive Arena"}
+              </span>
+
+              <h1 className="mt-4 text-3xl font-extrabold leading-[1.12] tracking-tight text-[var(--text-primary)] sm:text-[40px]">
+                {t.heroTitle}
+              </h1>
+              <p className="mt-3 max-w-[54ch] text-[15px] leading-relaxed text-[var(--text-secondary)]">
+                {t.heroDesc}
+              </p>
+
+              {/* Category Mastery Cards */}
+              <div className="mt-6 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {CATEGORY_CARDS.map((card) => {
+                  const Icon = card.icon;
+                  const active = selectedCat === card.id;
+                  const label = card.id === "all" ? t.allCategories : CATEGORY_META[card.id][locale];
+                  return (
+                    <button
+                      key={card.id}
+                      type="button"
+                      onClick={() => setSelectedCat(card.id)}
+                      className={`group flex flex-col items-start rounded-2xl border border-b-[3px] p-3.5 text-left transition-all duration-150 ${
+                        card.id === "all" ? "col-span-2 sm:col-span-1" : ""
+                      } ${
+                        active
+                          ? `${card.activeBorder} -translate-y-0.5 shadow-sm`
+                          : "border-[var(--border-hairline)] border-b-[var(--border-strong)] bg-[var(--bg-surface-elevated)] hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:bg-white dark:hover:bg-[#1C1E21]"
+                      }`}
+                    >
+                      <div className="flex w-full items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex h-8 w-8 items-center justify-center rounded-xl transition-transform duration-150 group-hover:scale-105 ${card.iconBg}`}
+                        >
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <span className="tabular-nums rounded-md border border-[var(--border-hairline)] bg-white/80 px-1.5 py-0.5 text-[10px] font-bold text-[var(--text-muted)] dark:bg-[#141517]/80">
+                          {card.count}Q
+                        </span>
+                      </div>
+                      <span className="mt-2.5 text-sm font-bold text-[var(--text-primary)]">{label}</span>
+                      <span className="mt-0.5 text-[11px] leading-snug text-[var(--text-secondary)]">
+                        {locale === "tr" ? card.subTr : card.subEn}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {error && (
+                <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+                  {error}
+                </div>
+              )}
+
+              {/* Primary CTA & Keyboard Shortcut Strip */}
+              <div className="mt-6 flex flex-col items-start gap-4">
+                <button
+                  onClick={startNewSession}
+                  disabled={loading}
+                  className="btn-tactile btn-brilliant px-7 py-3.5 text-[15px] shadow-sm"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  {t.startAdaptive}
+                </button>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[var(--text-secondary)]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <kbd className="keycap">1</kbd>
+                    <span className="text-[var(--text-muted)]">–</span>
+                    <kbd className="keycap">4</kbd>
+                    <span>{locale === "tr" ? "Seç" : "Select"}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <kbd className="keycap">H</kbd>
+                    <span>{locale === "tr" ? "İpucu" : "Hint"}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <kbd className="keycap">↵</kbd>
+                    <span>{locale === "tr" ? "Gönder / İlerle" : "Submit / Next"}</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column: Live Interactive Preview Card */}
+            <div className="lg:col-span-5">
+              <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] p-4 shadow-sm sm:p-5">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex h-2 w-2 rounded-full bg-[#29CC57] shadow-[0_0_0_3px_rgba(41,204,87,0.2)]" />
+                    <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                      {locale === "tr" ? "Canlı Önizleme" : "Live Preview"}
+                    </span>
+                  </div>
+                  <span className="tabular-nums rounded-md border border-[var(--border-hairline)] bg-white px-2 py-0.5 text-[11px] font-bold text-[#1D4ED8] dark:bg-[#141517] dark:text-blue-400">
+                    Elo 1420
+                  </span>
+                </div>
+
+                <RavenMatrixSvg spec={PREVIEW_RAVEN_SPEC} compact />
+
+                <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
+                  <p className="text-[11px] font-medium text-[var(--text-secondary)]">
+                    {locale === "tr"
+                      ? "Canlı Prosedürel Matris · Glicko-2 Adaptif Motor"
+                      : "Live Procedural Matrix · Glicko-2 Adaptive Engine"}
+                  </p>
+                  <span className="shrink-0 rounded-full bg-blue-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-blue-700 dark:text-blue-300">
+                    45s
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 3. Active Keyboard-First Quiz Stage (Brilliant.org Focus Mode)
   const catMeta = CATEGORY_META[currentQuestion.category];
-  const timerPct = Math.max(0, (secondsLeft / QUESTION_DURATION_SEC) * 100);
-  const timerBarColor =
-    secondsLeft <= 8 ? "bg-rose-600" : secondsLeft <= 15 ? "bg-amber-500" : "bg-[#1D4ED8]";
+  const isLastQuestion = currentIdx + 1 >= questions.length;
 
   return (
-    <div className="mx-auto max-w-[720px] space-y-4">
+    <div className="mx-auto max-w-[780px] space-y-4">
       {isOffline && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+        <div className="flex items-center gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+          <WifiOff className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
           {locale === "tr"
             ? "Bağlantı kesildi — sayaç duraklatıldı, yeniden bağlanıldığında devam edecek."
             : "Connection lost — timer paused until reconnected."}
         </div>
       )}
-      {/* Top Progress & Telemetry Bar */}
-      <div className="flex items-center justify-between rounded-xl border border-[#E4E8EE] bg-white px-4 py-3 dark:border-[#27323F] dark:bg-[#182028]">
-        <div className="flex items-center gap-3">
-          <span className="tabular-nums text-sm font-semibold">
+
+      {/* Top Focus Bar: Segmented Pill Progress + Telemetry + Circular Countdown Ring */}
+      <div className="surface-card flex flex-wrap items-center justify-between gap-3 bg-white px-4 py-3 shadow-xs dark:bg-[#141517]">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+          {/* Segmented Pill Progress Bar */}
+          <div className="flex items-center gap-1.5" aria-label={`${currentIdx + 1} / ${questions.length}`}>
+            {questions.map((_, idx) => {
+              const isPast = idx < currentIdx;
+              const isCurrent = idx === currentIdx;
+              const outcome = answerHistory[idx];
+
+              let segClass = "w-5 bg-black/[0.08] dark:bg-white/[0.12]";
+              if (isCurrent && outcome === undefined) {
+                segClass = "w-8 bg-[#1D4ED8] animate-pulse dark:bg-[#4F7DF3]";
+              } else if (outcome === true) {
+                segClass = "w-5 bg-[#29CC57]";
+              } else if (outcome === false) {
+                segClass = "w-5 bg-rose-500";
+              } else if (isPast) {
+                segClass = "w-5 bg-[#29CC57]";
+              }
+
+              return (
+                <span
+                  key={idx}
+                  className={`h-2.5 rounded-full transition-all duration-300 ${segClass}`}
+                />
+              );
+            })}
+          </div>
+
+          <span className="tabular-nums text-sm font-bold text-[var(--text-primary)]">
             {currentIdx + 1} / {questions.length}
           </span>
-          <span className={`rounded-md px-2.5 py-0.5 text-xs font-semibold ${catMeta.bg}`}>
+
+          <span className={`rounded-lg px-2.5 py-0.5 text-xs font-bold ${catMeta.bg}`}>
             {catMeta[locale]}
           </span>
-          <span className="tabular-nums text-xs text-[#5B6472] dark:text-[#9CA3AF]">
+
+          <span className="tabular-nums rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] px-2 py-0.5 text-xs font-semibold text-[var(--text-secondary)]">
             Elo {currentQuestion.difficultyRating}
           </span>
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-1 text-sm font-semibold text-amber-600">
-            <Flame className="h-4 w-4" />
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1 rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">
+            <Flame className="h-3.5 w-3.5 fill-current" />
             <span className="tabular-nums">{streak}</span>
           </div>
-          <div className="tabular-nums text-sm font-semibold">{score} pts</div>
-          <div
-            className={`flex items-center gap-1 text-sm font-bold ${
-              secondsLeft <= 8 ? "text-rose-600" : secondsLeft <= 15 ? "text-amber-600" : ""
-            }`}
-          >
-            <Clock className="h-4 w-4" />
-            <span className="tabular-nums">{secondsLeft}s</span>
+
+          <div className="tabular-nums rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface-elevated)] px-2.5 py-1 text-xs font-bold text-[var(--text-primary)]">
+            {score} pts
           </div>
+
+          <CircularTimer secondsLeft={secondsLeft} duration={QUESTION_DURATION_SEC} paused={isOffline} />
         </div>
       </div>
 
-      {/* Smooth Timer Progress Bar */}
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E4E8EE] dark:bg-[#27323F]">
-        <div
-          className={`h-full transition-all duration-700 ${timerBarColor}`}
-          style={{ width: `${timerPct}%` }}
-        />
-      </div>
+      {/* Elevated Editorial Question Card */}
+      <div className="surface-card overflow-hidden bg-white shadow-sm dark:bg-[#141517]">
+        <div className="p-6 sm:p-8">
+          <p className="text-[19px] font-semibold leading-relaxed tracking-[-0.01em] text-[var(--text-primary)]">
+            {currentQuestion.prompt[locale]}
+          </p>
 
-      {/* Question Card */}
-      <div className="rounded-2xl border border-[#E4E8EE] bg-white p-6 shadow-sm dark:border-[#27323F] dark:bg-[#182028]">
-        <p className="text-lg font-medium leading-relaxed">{currentQuestion.prompt[locale]}</p>
+          {currentQuestion.visualSpec && <RavenMatrixSvg spec={currentQuestion.visualSpec} />}
 
-        {currentQuestion.visualSpec && <RavenMatrixSvg spec={currentQuestion.visualSpec} />}
-
-        {/* Socratic Hints */}
-        {hints.length > 0 && (
-          <div className="mt-4 space-y-2">
-            {hints.map((h) => (
-              <div
-                key={h.level}
-                className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
-              >
-                <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                <div>
-                  <span className="font-mono text-xs font-bold uppercase">
-                    Socratic Hint L{h.level}:{" "}
+          {/* Warm Amber Socratic Hint Callouts */}
+          {hints.length > 0 && (
+            <div className="mt-5 space-y-2.5">
+              {hints.map((h) => (
+                <div
+                  key={h.level}
+                  className="animate-zeka-pop flex items-start gap-3 rounded-2xl border border-amber-300/80 border-b-2 border-b-amber-400/70 bg-amber-50/90 px-4 py-3 text-sm leading-relaxed text-amber-950 dark:border-amber-700/60 dark:border-b-amber-600/70 dark:bg-amber-950/40 dark:text-amber-100"
+                >
+                  <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                    <Lightbulb className="h-3.5 w-3.5" />
                   </span>
-                  {h.text}
+                  <div>
+                    <span className="font-mono text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                      Socratic Hint L{h.level}:{" "}
+                    </span>
+                    <span>{h.text}</span>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* 4 Options */}
-        <div className="mt-5 grid gap-3">
-          {currentQuestion.options.map((opt, idx) => {
-            const isEliminated = eliminatedIndices.includes(idx);
-            const isSelected = selectedOption === idx;
-            const isCorrectOpt = answerFeedback && answerFeedback.correctOptionIndex === idx;
-            const isWrongSelected =
-              answerFeedback && isSelected && answerFeedback.correctOptionIndex !== idx;
-
-            let cardStyle =
-              "border-[#E4E8EE] bg-[#F8F9FA] hover:border-blue-400 dark:border-[#27323F] dark:bg-[#0F1419]";
-            if (isCorrectOpt) {
-              cardStyle =
-                "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200";
-            } else if (isWrongSelected) {
-              cardStyle = "border-rose-500 bg-rose-50 text-rose-900 dark:bg-rose-950/50 dark:text-rose-200";
-            } else if (isSelected) {
-              cardStyle =
-                "border-[#1D4ED8] bg-blue-50/70 ring-1 ring-[#1D4ED8] dark:bg-blue-950/40";
-            }
-
-            return (
-              <button
-                key={idx}
-                disabled={Boolean(answerFeedback) || isEliminated}
-                onClick={() => setSelectedOption(idx)}
-                className={`flex min-h-[52px] items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${cardStyle} ${
-                  isEliminated ? "opacity-40 line-through" : ""
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <kbd className="rounded border border-[#D1D5DB] bg-white px-2 py-0.5 font-mono text-xs font-semibold text-[#5B6472] dark:border-[#374151] dark:bg-[#182028] dark:text-[#9CA3AF]">
-                    {idx + 1}
-                  </kbd>
-                  <span>{opt[locale]}</span>
-                </div>
-                {isCorrectOpt && <CheckCircle2 className="h-5 w-5 text-emerald-600" />}
-                {isWrongSelected && <XCircle className="h-5 w-5 text-rose-600" />}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Post-Answer Explanation */}
-        {answerFeedback && (
-          <div className="mt-4 rounded-xl border border-[#E4E8EE] bg-[#F8F9FA] p-4 text-sm dark:border-[#27323F] dark:bg-[#0F1419]">
-            <div className="flex items-center justify-between font-semibold">
-              <span className={answerFeedback.isCorrect ? "text-emerald-600" : "text-rose-600"}>
-                {answerFeedback.isCorrect ? `+${answerFeedback.awardedPoints} pts` : "0 pts"}
-              </span>
+              ))}
             </div>
-            <p className="mt-1.5 text-[#5B6472] dark:text-[#9CA3AF]">
-              {answerFeedback.explanation[locale]}
-            </p>
+          )}
+
+          {/* Tactile 3D Answer Cards */}
+          <div className="mt-6 grid gap-3">
+            {currentQuestion.options.map((opt, idx) => {
+              const isEliminated = eliminatedIndices.includes(idx);
+              const isSelected = selectedOption === idx;
+              const isCorrectOpt = Boolean(answerFeedback && answerFeedback.correctOptionIndex === idx);
+              const isWrongSelected = Boolean(
+                answerFeedback && isSelected && answerFeedback.correctOptionIndex !== idx
+              );
+
+              let cardStyle =
+                "border-[var(--border-hairline)] border-b-[var(--border-strong)] bg-white text-[var(--text-primary)] hover:-translate-y-0.5 hover:border-blue-300 hover:border-b-blue-400 hover:bg-blue-50/30 active:translate-y-[2px] active:border-b-2 dark:bg-[#141517] dark:hover:border-blue-500/50 dark:hover:bg-blue-950/20";
+              let keycapStyle = "";
+
+              if (isCorrectOpt) {
+                cardStyle =
+                  "border-[#22B34B] border-b-[#1B8F3C] bg-emerald-50 text-emerald-950 dark:border-[#29CC57] dark:border-b-[#1B913C] dark:bg-emerald-950/45 dark:text-emerald-100";
+                keycapStyle =
+                  "!border-[#22B34B] !border-b-[#1B8F3C] !bg-[#29CC57] !text-[#092612]";
+              } else if (isWrongSelected) {
+                cardStyle =
+                  "border-rose-500 border-b-rose-700 bg-rose-50 text-rose-950 dark:border-rose-500 dark:border-b-rose-800 dark:bg-rose-950/45 dark:text-rose-100";
+                keycapStyle = "!border-rose-600 !border-b-rose-800 !bg-rose-500 !text-white";
+              } else if (isSelected) {
+                cardStyle =
+                  "border-[#1D4ED8] border-b-[#172E83] bg-blue-50/80 text-[#19232D] dark:border-[#4F7DF3] dark:border-b-[#2C55C9] dark:bg-blue-950/40 dark:text-[#F7F8F8]";
+                keycapStyle = "!border-[#1E40AF] !border-b-[#172E83] !bg-[#1D4ED8] !text-white";
+              }
+
+              return (
+                <button
+                  key={idx}
+                  disabled={Boolean(answerFeedback) || isEliminated}
+                  onClick={() => setSelectedOption(idx)}
+                  className={`flex min-h-[58px] items-center justify-between gap-3 rounded-2xl border border-b-4 px-4 py-3.5 text-left text-[15px] font-medium transition-all duration-100 disabled:cursor-default ${cardStyle} ${
+                    isEliminated ? "opacity-40 line-through hover:translate-y-0" : ""
+                  }`}
+                >
+                  <div className="flex items-center gap-3.5">
+                    <kbd className={`keycap shrink-0 text-xs ${keycapStyle}`}>{idx + 1}</kbd>
+                    <span className="leading-snug">{opt[locale]}</span>
+                  </div>
+                  {isCorrectOpt && <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 dark:text-[#29CC57]" />}
+                  {isWrongSelected && <XCircle className="h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />}
+                </button>
+              );
+            })}
           </div>
-        )}
 
-        {/* Action Bar */}
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <button
-            onClick={() => void handleRequestHint()}
-            disabled={Boolean(answerFeedback) || hints.length >= 2}
-            className="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-800 transition hover:bg-amber-100 disabled:opacity-40 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
-          >
-            <Lightbulb className="h-4 w-4" />
-            {t.hintBtn} ({2 - hints.length})
-            <kbd className="ml-1 rounded bg-white/80 px-1.5 py-0.5 font-mono text-[10px] dark:bg-black/30">
-              H
-            </kbd>
-          </button>
+          {/* Pre-Answer Action Bar */}
+          {!answerFeedback && (
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 pt-1">
+              <button
+                onClick={() => void handleRequestHint()}
+                disabled={hints.length >= 2}
+                className="btn-tactile btn-amber px-4 py-2.5 text-sm"
+              >
+                <Lightbulb className="h-4 w-4" />
+                {t.hintBtn} ({2 - hints.length})
+                <kbd className="ml-0.5 rounded bg-white/80 px-1.5 py-0.5 font-mono text-[10px] text-amber-900 dark:bg-black/30 dark:text-amber-200">
+                  H
+                </kbd>
+              </button>
 
-          {!answerFeedback ? (
-            <button
-              onClick={() => void handleSubmit(false)}
-              disabled={selectedOption === null || loading}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-40"
-            >
-              {t.submitBtn}
-              <kbd className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-[10px]">↵</kbd>
-            </button>
-          ) : (
-            <button
-              onClick={() => void handleNextOrFinish()}
-              disabled={loading}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
-            >
-              {currentIdx + 1 < questions.length ? t.nextBtn : t.finishBtn}
-              <kbd className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-[10px]">↵</kbd>
-            </button>
+              <button
+                onClick={() => void handleSubmit(false)}
+                disabled={selectedOption === null || loading}
+                className="btn-tactile btn-cobalt px-6 py-2.5 text-sm"
+              >
+                {t.submitBtn}
+                <kbd className="rounded bg-white/20 px-1.5 py-0.5 font-mono text-[10px]">↵</kbd>
+              </button>
+            </div>
           )}
         </div>
+
+        {/* Bottom-Anchored Result Drawer (Brilliant.org Signature) */}
+        {answerFeedback && (
+          <div
+            className={`animate-zeka-pop border-t-2 px-6 py-5 sm:px-8 ${
+              answerFeedback.isCorrect
+                ? "border-[#22B34B]/40 bg-emerald-50/90 dark:border-[#29CC57]/35 dark:bg-emerald-950/40"
+                : "border-rose-400/50 bg-rose-50/90 dark:border-rose-500/40 dark:bg-rose-950/40"
+            }`}
+          >
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <span
+                  className={`mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-b-2 ${
+                    answerFeedback.isCorrect
+                      ? "border-[#22B34B]/40 border-b-[#1B8F3C]/60 bg-[#29CC57]/20 text-[#137A30] dark:text-[#4AE073]"
+                      : "border-rose-400/50 border-b-rose-600/60 bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                  }`}
+                >
+                  {answerFeedback.isCorrect ? (
+                    <CheckCircle2 className="h-5 w-5" />
+                  ) : (
+                    <XCircle className="h-5 w-5" />
+                  )}
+                </span>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`font-display text-base font-extrabold ${
+                        answerFeedback.isCorrect
+                          ? "text-[#137A30] dark:text-[#4AE073]"
+                          : "text-rose-700 dark:text-rose-300"
+                      }`}
+                    >
+                      {answerFeedback.isCorrect
+                        ? locale === "tr"
+                          ? "Harika!"
+                          : "Correct!"
+                        : locale === "tr"
+                          ? "Tam değil!"
+                          : "Not quite!"}
+                    </span>
+                    <span
+                      className={`tabular-nums rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
+                        answerFeedback.isCorrect
+                          ? "bg-[#29CC57]/20 text-[#137A30] dark:text-[#4AE073]"
+                          : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                      }`}
+                    >
+                      {answerFeedback.isCorrect ? `+${answerFeedback.awardedPoints} pts` : "0 pts"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">
+                    {answerFeedback.explanation[locale]}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={() => void handleNextOrFinish()}
+                disabled={loading}
+                className={`btn-tactile shrink-0 px-6 py-3 text-sm ${
+                  answerFeedback.isCorrect ? "btn-brilliant" : "btn-cobalt"
+                }`}
+              >
+                {isLastQuestion ? t.finishBtn : t.nextBtn}
+                <kbd
+                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${
+                    answerFeedback.isCorrect ? "bg-black/10 text-[#092612]" : "bg-white/20 text-white"
+                  }`}
+                >
+                  ↵
+                </kbd>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
