@@ -8,7 +8,7 @@ This repository brings together marketplace and appointment products, a multi-cu
 
 | Project | What to explore | Main technologies |
 | --- | --- | --- |
-| [CutCue Studio](./cutcue-studio/README.md) | Subtitle review and transfer between video cuts using shared audio or picture, with timecoded QA and portable review backups | React, TypeScript, Webpack, WebCodecs, Playwright |
+| [CutCue Studio](./cutcue-studio/README.md) | Move subtitles to a new cut using shared audio or picture, review timecoded findings, and export SRT or a portable review backup | React, TypeScript, Webpack, WebCodecs, Playwright |
 | [ZekaLab](./zekalab/README.md) | Adaptive cognitive quiz arena, Glicko-2 rating, procedural Raven matrices, LangGraph Blind Verifier, and n8n HITL publishing | TypeScript, React.js, Firebase (Auth & Firestore), Node.js, PostgreSQL, LangGraph, n8n |
 | [FinFlow](./finflow/README.md) | Multi-currency (`USD`/`TRY`) financial ledger, deadlock-free idempotent transfers, 5-step Send Money flow, 1M-row streaming bulk CSV customer onboarding, savings goals, recurring payments, and physical/virtual card controls | Java 21, Spring Boot 3.5, PostgreSQL 16, Flyway, React 19, TypeScript, Vite, Docker |
 | [Orkestra](./ankara-usta-app/README.md) | Service discovery, request-to-quote journeys, database-enforced transitions, and a transactional email worker | TypeScript, Next.js, React, PostgreSQL, Supabase, C#/ASP.NET Core |
@@ -19,7 +19,13 @@ This repository brings together marketplace and appointment products, a multi-cu
 | [NovaBlog Full-Stack](./novablog/README.md) | Scalable enterprise content platform: [Backend](./novablog/backend/README.md) (Spring Boot 4, Spring AI Vector Search, Spring Batch ETL, PostgreSQL, Redis, MinIO S3, 195 tests) & [Next.js Showcase](./novablog/frontend/README.md) (React 19, Mac OS 9.2.2 Web Desktop, Semantic Studio, AI Lab, Batch Console) | Java 22, Spring Boot 4, Spring AI, Next.js 16, React 19, TypeScript, PostgreSQL, Redis, MinIO S3, Docker |
 
 For backend and reliability work, start with [ZekaLab](./zekalab/README.md), [FinFlow](./finflow/README.md), the [notification worker](./ankara-usta-app/services/AnkaraUsta.NotificationWorker/README.md), [Resilience Kit](./resilience-kit/README.md), and [DevTool CLI](./devtool-cli/README.md).
-For product flows and interfaces, start with [ZekaLab](./zekalab/README.md), [FinFlow](./finflow/README.md), [Orkestra](./ankara-usta-app/README.md), or [Umut Usta](./the-welding-expert-app/README.md).
+For product flows and interfaces, start with [CutCue Studio](./cutcue-studio/README.md), [ZekaLab](./zekalab/README.md), [FinFlow](./finflow/README.md), [Orkestra](./ankara-usta-app/README.md), or [Umut Usta](./the-welding-expert-app/README.md).
+
+## CutCue Studio | Subtitle review and transfer between cuts
+
+CutCue Studio is a browser workspace for subtitle editors and localization teams. Open a destination video, match it against another cut using shared audio or picture, then check the suggested subtitle timings on the timeline. Export the retimed SRT, a transfer summary, or timecoded findings for handoff. Media is processed in the browser, and versioned review backups can be restored with the same video.
+
+[Quick start and sample cuts](./cutcue-studio/README.md) · [User guide](./cutcue-studio/docs/USER-GUIDE.md) · [Browser benchmarks](./cutcue-studio/docs/P2-BROWSER-BENCHMARK.md)
 
 ## ZekaLab | Adaptive cognitive arena and agentic puzzle studio
 
