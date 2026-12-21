@@ -1,0 +1,50 @@
+{
+  "name": "framecheck",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "webpack serve --mode development",
+    "build": "npm run typecheck && webpack --mode production",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/review.test.ts",
+    "test:browser": "playwright test",
+    "test:static": "npm run build && playwright test tests/static-preview.spec.ts --browser=all",
+    "benchmark": "tsx scripts/benchmark-transfer.ts"
+  },
+  "dependencies": {
+    "@fluidinference/fluidvad": "0.2.0",
+    "@fontsource-variable/geist": "^5.2.0",
+    "@fontsource/ibm-plex-mono": "^5.2.0",
+    "@noble/hashes": "2.5.0",
+    "diff": "9.0.0",
+    "idb-keyval": "6.3.0",
+    "lucide-react": "^0.577.0",
+    "media-captions": "1.0.4",
+    "mediabunny": "1.66.8",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.0",
+    "@babel/preset-env": "^7.29.0",
+    "@babel/preset-react": "^7.28.0",
+    "@babel/preset-typescript": "^7.28.0",
+    "@playwright/test": "^1.61.0",
+    "@types/node": "^20.19.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "babel-loader": "^10.0.0",
+    "copy-webpack-plugin": "^13.0.0",
+    "css-loader": "^7.1.0",
+    "html-webpack-plugin": "^5.6.0",
+    "mini-css-extract-plugin": "^2.9.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.0",
+    "webpack": "^5.105.0",
+    "webpack-cli": "^6.0.0",
+    "webpack-dev-server": "^5.2.0"
+  }
+}

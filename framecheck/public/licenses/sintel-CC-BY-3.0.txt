@@ -1,0 +1,9 @@
+Sintel — Sample Review Clip (00:02:04–00:02:38)
+(c) copyright Blender Foundation | durian.blender.org
+
+This bundled clip (public/media/sintel-sample.mp4 and public/media/sintel-sample.webp)
+is an excerpt from the Durian Open Movie Project short film "Sintel" by the Blender Foundation.
+English subtitle lines are adapted from the Creative Commons CC-BY 3.0 English TimedText.
+
+Licensed under Creative Commons Attribution 3.0 Unported (CC BY 3.0):
+https://creativecommons.org/licenses/by/3.0/
