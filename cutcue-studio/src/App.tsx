@@ -27,24 +27,8 @@ type Draft = Pick<Issue, 'timestampMs' | 'cue' | 'comparison' | 'track'> & {
   note?: string;
 };
 type RevisionReplacement = { previous: SubtitleTrack; next: SubtitleTrack; accept: () => void };
-type UiPreset = 'premiere' | 'resolve' | 'aegisub' | 'studio';
-const uiPresets: { id: UiPreset; label: string; title: string }[] = [
-  { id: 'premiere', label: 'Edit', title: 'Editing workspace with a dense timeline' },
-  { id: 'resolve', label: 'Color', title: 'Wide playback with a high-contrast timeline' },
-  { id: 'aegisub', label: 'Captions', title: 'Subtitle editing workspace with a dense cue list' },
-  { id: 'studio', label: 'Studio', title: 'Balanced video, subtitles, and issues' },
-];
-// Retain the existing preference key for browsers that opened an earlier build.
-const uiPresetKey = 'framecheck:ui-preset';
 const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
-function readUiPreset(): UiPreset {
-  try {
-    const saved = window.localStorage.getItem(uiPresetKey);
-    if (saved && uiPresets.some((item) => item.id === saved)) return saved as UiPreset;
-  } catch { /* ignore storage access errors */ }
-  return 'premiere';
-}
 const sampleKey = `sample:${demo.id}`;
 const demoMedia: Media = { ...demo, key: sampleKey };
 const emptyReview: ReviewContent = { cues: [], issues: [], subtitleName: '', qualityLimits: defaultQualityLimits };
@@ -83,7 +67,6 @@ export function App() {
   const previousRevision = review.previousRevision;
   const [message, setMessage] = useState('');
   const [mediaError, setMediaError] = useState('');
-  const [uiPreset, setUiPreset] = useState<UiPreset>(readUiPreset);
   const { status: saveStatus, read: readSavedReview, activate: activateReview } = useReviewStorage(review, dirty);
   const video = useRef<HTMLVideoElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -131,11 +114,6 @@ export function App() {
     quota: 'Browser storage is full. Download a backup and clear site data to keep saving.',
     conflict: 'Another tab changed this review. Export your issues before reopening it.',
   }[saveStatus];
-
-  useEffect(() => {
-    document.documentElement.dataset.ui = uiPreset;
-    try { window.localStorage.setItem(uiPresetKey, uiPreset); } catch { /* ignore */ }
-  }, [uiPreset]);
 
   useEffect(() => {
     let active = true;
@@ -686,12 +664,6 @@ export function App() {
       <header className="top-bar">
         <div className="brand"><img className="brand-icon" src="./cutcue.png" width={28} height={28} alt="" />CutCue Studio</div>
         <div className="breadcrumb"><ChevronRight size={14} /> Review workspace</div>
-        <div className="ui-switcher" role="group" aria-label="Interface style">
-          {uiPresets.map((preset) => (
-            <button key={preset.id} type="button" title={preset.title} aria-pressed={uiPreset === preset.id}
-              onClick={() => setUiPreset(preset.id)}>{preset.label}</button>
-          ))}
-        </div>
         <div className="header-actions">
           <button className="icon-button" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts" onClick={() => setHelp(true)}><Keyboard size={20} /></button>
           <button className="button" type="button" disabled={!canEdit} onClick={() => videoInput.current?.click()}><FolderOpen size={16} /> Open video</button>
