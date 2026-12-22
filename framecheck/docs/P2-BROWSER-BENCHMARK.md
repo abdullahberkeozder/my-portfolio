@@ -1,5 +1,7 @@
 # FrameCheck P2 tarayıcıda uzun kurgu aktarımı
 
+Yayımlanmış film görüntüleri, sınır doğrulaması ve güncel FrameCheck entegrasyonu için [gerçek film benchmark’ına](./P2-EDITOR-BENCHMARK.md) bakın.
+
 ## Yöntem
 
 - Windows, Intel Core i7-12650H, 16 GB RAM, headless Chromium 160.0.8195.19. Her çalışma yeni tarayıcı sürecinde, yerel statik sunucuda üretim derlemesiyle başlatıldı.

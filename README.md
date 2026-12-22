@@ -8,7 +8,7 @@ This repository brings together marketplace and appointment products, a multi-cu
 
 | Project | What to explore | Main technologies |
 | --- | --- | --- |
-| [FrameCheck](./framecheck/README.md) | Local-first subtitle review, 60-min audio/picture cut conform, batch multi-language ZIP export, and Premiere/Resolve handoff | TypeScript, React 19, Web Workers, WebCodecs, IndexedDB, Webpack, Playwright |
+| [FrameCheck](./framecheck/README.md) | Review subtitles, align them to a new cut, and deliver timecoded findings or multilingual SRTs | TypeScript, React 19, Web Workers, WebCodecs, IndexedDB, Webpack, Playwright |
 | [ZekaLab](./zekalab/README.md) | Adaptive cognitive quiz arena, Glicko-2 rating, procedural Raven matrices, LangGraph Blind Verifier, and n8n HITL publishing | TypeScript, React.js, Firebase (Auth & Firestore), Node.js, PostgreSQL, LangGraph, n8n |
 | [FinFlow](./finflow/README.md) | Multi-currency (`USD`/`TRY`) financial ledger, deadlock-free idempotent transfers, 5-step Send Money flow, 1M-row streaming bulk CSV customer onboarding, savings goals, recurring payments, and physical/virtual card controls | Java 21, Spring Boot 3.5, PostgreSQL 16, Flyway, React 19, TypeScript, Vite, Docker |
 | [Orkestra](./ankara-usta-app/README.md) | Service discovery, request-to-quote journeys, database-enforced transitions, and a transactional email worker | TypeScript, Next.js, React, PostgreSQL, Supabase, C#/ASP.NET Core |
@@ -21,22 +21,15 @@ This repository brings together marketplace and appointment products, a multi-cu
 For backend and reliability work, start with [ZekaLab](./zekalab/README.md), [FinFlow](./finflow/README.md), the [notification worker](./ankara-usta-app/services/AnkaraUsta.NotificationWorker/README.md), [Resilience Kit](./resilience-kit/README.md), and [DevTool CLI](./devtool-cli/README.md).
 For product flows and interfaces, start with [FrameCheck](./framecheck/README.md), [ZekaLab](./zekalab/README.md), [FinFlow](./finflow/README.md), [Orkestra](./ankara-usta-app/README.md), or [Umut Usta](./the-welding-expert-app/README.md).
 
-## FrameCheck | Local-first subtitle review, conform, and NLE handoff studio
+## FrameCheck | Subtitle review and cut alignment
 
-FrameCheck is a browser-native subtitle QC, cut-alignment, and editor handoff studio designed in a DaVinci Resolve 19 × Apple Pro Studio and Liquid Glass aesthetic. All video, audio, and subtitle processing runs locally in the browser with zero server uploads.
+FrameCheck helps subtitle editors move a timed subtitle file to a new cut and hand the result back to the edit. In **Review**, inspect cues, waveform and QA findings together. In **Conform**, align the cuts by shared audio or picture and reuse the approved cut map for other languages. In **Diff**, inspect the changes between subtitle revisions.
 
-### Engineering work
+- Import SRT or WebVTT, edit cues inline, trim them on the timeline, and keep style tags on SRT export.
+- Deliver timecoded findings as Premiere Pro Marker CSV, DaVinci Resolve EDL, JSON, or CSV. Export a review backup to reopen the same video on another profile.
+- Reconfirm transfer accuracy on the included sample pairs or reproduce the 9:59 film benchmarks. Video and subtitle processing happens in the browser.
 
-- Zoomable `<canvas>` NLE timeline (`1×–16×`) with a progressive Worker-decoded dual-tone audio waveform (soft-knee percentile scaling), live 12-segment broadcast VU dB meter, Cut-Map overlay, color-coded issue pills, and drag-to-trim subtitle handles.
-- Long-form streaming conform up to **60 minutes / 2 GiB**: Web Worker audio peak fingerprinting (`5.1` front-weighted downmix + 12-band log-spectral boundary recovery), sequential WebCodecs `VideoSampleSink` picture matching with in-memory `sliceFrames` + `walkBoundaryWindowed` refinement (`7.45 s → 2.69 s`, **2.8× speedup** on a 3-min 1080p long-GOP `-g 240` pair, `12/12` cues, `0 ms` error), and fast 5-point sampled SHA-256 fingerprinting for files `> 32 MiB`.
-- **Batch Multi-Language Conform**: drag-and-drop multiple `.srt`/`.vtt` files onto a saved cut-map to realign them without re-decoding media and export a zero-dependency Store-mode CRC-32 **ZIP** (`batch-conform-summary.json` included).
-- Inline subtitle editing (`+ Cue`, `Split`, `Merge next`, `Delete`, 50-step Undo/Redo, style-preserving HTML/ASS `rawText` SRT export), custom project FPS (`23.976–30 fps`), Premiere Pro Marker CSV, DaVinci Resolve CMX 3600 Marker EDL, and versioned full-review IndexedDB backups.
-- Verified with `33/33` unit tests, `21/21` Chromium E2E, `21/21` Firefox E2E, and `2/2` WebKit static HTTP 206 tests (`scrollWidth === 375` on mobile).
-
-[Project documentation and benchmarks](./framecheck/README.md) |
-[Source](./framecheck/src/) |
-[Tests](./framecheck/tests/) |
-[CI workflow](./.github/workflows/framecheck-ci.yml)
+[Quick start and sample files](./framecheck/README.md) · [User guide](./framecheck/docs/USER-GUIDE.md) · [Film benchmarks](./framecheck/docs/P2-EDITOR-BENCHMARK.md) · [CI workflow](./.github/workflows/framecheck-ci.yml)
 
 ## ZekaLab | Adaptive cognitive arena and agentic puzzle studio
 
