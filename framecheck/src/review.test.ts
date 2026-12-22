@@ -19,6 +19,8 @@ import {
   transferByImage,
 } from './visual-cut-alignment';
 import { transferMediaSections } from './media-section-transfer';
+import { recoverVisualBoundaryCues } from './visual-boundary-recovery';
+import { recoverAudioSections } from './audio-cue-recovery';
 import { buildTransferSummary, isTransferSummary, transferSummaryFilename } from './transfer-summary';
 import { buildReviewBackup, hasReviewData, parseReviewBackup, reviewBackupFilename } from './review-backup';
 import { alignByManualAnchors, parseTimecodeMs } from './manual-alignment';
@@ -130,6 +132,26 @@ test('uses picture sequences to transfer a cue after a cut and rejects repeated 
   assert.ok(expanded.endMs > second.source.endMs);
 });
 
+test('recovers a cue across a verified visual fade and withholds dark-only or cut cues', async () => {
+  const span = { startMs: 3000, endMs: 7000 };
+  const tracked = [{ source: span, offsetMs: 2000, anchors: 5, evidence: [span] }];
+  const cues = [[700, 3800], [1400, 2800], [1450, 3800], [2600, 3300]].map(([startMs, endMs], index) =>
+    ({ id: String(index), startMs, endMs, text: 'Boundary cue' }));
+  const initial = transferMediaSections(tracked, cues);
+  const dark = { signature: null, mean: 5, deviation: 1 };
+  const image = { signature: Int8Array.from([10, -20, 15]), mean: 70, deviation: 21 };
+  const read = (offset: number) => async (start: number, count: number, step: number) =>
+    Array.from({ length: count }, (_, i) => {
+      const sourceTime = start + step * i - offset;
+      if (sourceTime >= 3000) return image;
+      return offset && sourceTime < 1200 ? image : dark;
+    });
+  const result = await recoverVisualBoundaryCues(initial, read(0), read(2000), 8000, 10000);
+  assert.ok('sections' in result);
+  assert.deepEqual(result.cues.map(({ id, startMs, endMs }) => [id, startMs, endMs]), [['2', 3450, 5800]]);
+  assert.deepEqual(result.unresolved.map(({ id }) => id), ['0', '1', '3']);
+});
+
 test('transfers cues across audio insertions and deletions and withholds a boundary cue', () => {
   // Deterministic changing spectral shapes, with no shared subtitle text input.
   const clip = (frames: number, seed: number) => {
@@ -169,6 +191,23 @@ test('transfers cues across audio insertions and deletions and withholds a bound
   assert.deepEqual(transferByAudio(source, clip(13, 221), input, 13_000), { reason: 'few-anchors' });
   assert.deepEqual(transferByAudio(source, new Float32Array(16_000 * 13), input, 13_000), { reason: 'few-anchors' });
   assert.deepEqual(transferByAudio(first, new Float32Array([...first, ...first]), input, 10_000), { reason: 'few-anchors' });
+
+  const anchors = [[1000, 2400], [3500, 4400]].map(([startMs, endMs]) => ({
+    source: { startMs, endMs }, offsetMs: 0, anchors: 2, evidence: [{ startMs, endMs }],
+  }));
+  const candidates = [[2500, 3150], [4350, 4800], [4700, 5300], [6300, 7000]].map(([startMs, endMs], i) =>
+    ({ id: String(i), startMs, endMs, text: 'Recovery cue', reason: 'outside-matched-sections' as const }));
+  const recovered = transferMediaSections(
+    recoverAudioSections(source, destination, 13_005, anchors, candidates),
+    candidates,
+  );
+  assert.ok('sections' in recovered);
+  assert.deepEqual(recovered.cues.map(({ id }) => id), ['0', '1']);
+  assert.deepEqual(recovered.unresolved.map(({ id }) => id), ['2', '3']);
+  const repeatedDestination = new Float32Array([...first, ...first]);
+  const repeatedAnchors = [anchors[0], { ...anchors[1], offsetMs: 5000 }];
+  assert.deepEqual(recoverAudioSections(first, repeatedDestination, 10_000, repeatedAnchors, [candidates[0]]),
+    repeatedAnchors);
 });
 
 test('recovers audio cues near section edges and inside matching gaps while withholding replaced gaps', () => {

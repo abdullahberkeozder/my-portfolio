@@ -1,6 +1,7 @@
 import type { Cue } from './review';
 import type { CutAlignment } from './cut-alignment';
 import { transferMediaSections } from './media-section-transfer';
+import { recoverAudioSections } from './audio-cue-recovery';
 
 const fftSize = 512;
 const hop = 256;
@@ -396,5 +397,10 @@ export function transferByAudio(source: Float32Array, destination: Float32Array,
     expandAudioSectionBounds(source, destination, candidates, durationMs);
     verifyGapCues(source, destination, candidates, original);
   }
-  return transferMediaSections(candidates, original);
+  const initial = transferMediaSections(candidates, original);
+  if ('reason' in initial || !initial.unresolved.length) return initial;
+  const accepted = new Set(initial.sections.map((section) => section.source));
+  const refined = recoverAudioSections(source, destination, durationMs,
+    candidates.filter((section) => accepted.has(section.source)), initial.unresolved);
+  return transferMediaSections(refined, original);
 }

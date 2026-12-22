@@ -7,7 +7,7 @@ export const frameStepMs = 250;
 export const coarseFrameStepMs = 1000;
 const windowRadius = 3;
 
-export function frameSignature(rgba: Uint8ClampedArray) {
+export function frameEvidence(rgba: Uint8ClampedArray) {
   const signature = new Int8Array(rgba.length / 4);
   const luminance = new Float32Array(signature.length);
   let sum = 0;
@@ -21,14 +21,19 @@ export function frameSignature(rgba: Uint8ClampedArray) {
   }
   const mean = sum / luminance.length;
   const deviation = Math.sqrt(Math.max(0, square / luminance.length - mean * mean));
-  if (deviation < 7) return null;
+  if (deviation < 7) return { signature: null, mean, deviation };
   for (let index = 0; index < signature.length; index += 1) {
     signature[index] = Math.max(-127, Math.min(127, Math.round((luminance[index] - mean) * 32 / deviation)));
   }
-  return signature;
+  return { signature, mean, deviation };
+}
+
+export function frameSignature(rgba: Uint8ClampedArray) {
+  return frameEvidence(rgba).signature;
 }
 
 export type FrameSignature = ReturnType<typeof frameSignature>;
+export type FrameEvidence = ReturnType<typeof frameEvidence>;
 
 function distance(a: FrameSignature, b: FrameSignature) {
   if (!a || !b) return 1;

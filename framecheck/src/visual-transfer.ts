@@ -1,9 +1,10 @@
 import type { Cue } from './review';
 import type { CutAlignment } from './cut-alignment';
 import { transferMediaSections } from './media-section-transfer';
+import { recoverVisualBoundaryCues } from './visual-boundary-recovery';
 import {
-  coarseFrameStepMs, frameHeight, framesMatch, frameSignature, frameStepMs, frameWidth, refineVisualOffset,
-  type FrameSignature, type findVisualSections,
+  coarseFrameStepMs, frameHeight, framesMatch, frameEvidence, frameStepMs, frameWidth, refineVisualOffset,
+  type FrameEvidence, type FrameSignature, type findVisualSections,
 } from './visual-cut-alignment';
 import { runTransferWorker } from './transfer-worker';
 
@@ -15,132 +16,20 @@ const webCodecsDurationMessage = 'Picture matching supports videos up to 60 minu
 
 interface VideoSampler {
   durationMs: number;
-  readFrame: (timeMs: number) => Promise<FrameSignature>;
   readAll: (stepMs: number, onProgress: (done: number, total: number) => void) => Promise<FrameSignature[]>;
   readWindow: (startMs: number, count: number, stepMs: number) => Promise<FrameSignature[]>;
+  readEvidenceWindow: (startMs: number, count: number, stepMs: number) => Promise<(FrameEvidence | null)[]>;
   close: () => void;
 }
 
 async function openWebCodecsSampler(file: File, maxMs: number, limitMessage: string, signal: AbortSignal): Promise<VideoSampler | null> {
   if (typeof VideoDecoder === 'undefined') return null;
-  const { BlobSource, Input, MATROSKA, MP4, QTFF, VideoSampleSink, WEBM } = await import(
-    /* webpackChunkName: "visual-demux" */ 'mediabunny'
-  );
-  signal.throwIfAborted();
-  const input = new Input({ source: new BlobSource(file), formats: [MP4, QTFF, WEBM, MATROSKA] });
-  const dispose = () => input.dispose();
-  signal.addEventListener('abort', dispose, { once: true });
   try {
-    const track = await input.getPrimaryVideoTrack();
-    if (!track || !(await track.canDecode())) {
-      input.dispose();
-      signal.removeEventListener('abort', dispose);
-      return null;
-    }
-    const durationSec = await track.computeDuration();
-    const durationMs = durationSec * 1000;
-    if (!Number.isFinite(durationMs) || durationMs <= 0) {
-      input.dispose();
-      signal.removeEventListener('abort', dispose);
-      return null;
-    }
-    if (durationMs > maxMs + 1) throw new RangeError(limitMessage);
-
-    const canvas = document.createElement('canvas');
-    canvas.width = frameWidth;
-    canvas.height = frameHeight;
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (!context) {
-      input.dispose();
-      signal.removeEventListener('abort', dispose);
-      return null;
-    }
-    context.imageSmoothingQuality = 'high';
-    const sink = new VideoSampleSink(track);
-
-    const captureSample = (sample: {
-      displayWidth: number; displayHeight: number;
-      draw: (ctx: CanvasRenderingContext2D, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number) => void;
-    }): FrameSignature => {
-      const w = sample.displayWidth;
-      const h = sample.displayHeight;
-      if (!w || !h) return null;
-      sample.draw(context, w * 0.08, h * 0.06, w * 0.84, h * 0.74, 0, 0, frameWidth, frameHeight);
-      return frameSignature(context.getImageData(0, 0, frameWidth, frameHeight).data);
-    };
-
-    const readFrame = async (timeMs: number): Promise<FrameSignature> => {
-      signal.throwIfAborted();
-      if (timeMs < 0 || timeMs >= durationMs) return null;
-      const sample = await sink.getSample(timeMs / 1000);
-      if (!sample) return null;
-      try {
-        return captureSample(sample);
-      } finally {
-        sample.close();
-      }
-    };
-
-    const readAll = async (stepMs: number, onProgress: (done: number, total: number) => void) => {
-      const total = Math.ceil(durationMs / stepMs);
-      const timestamps = Array.from({ length: total }, (_, i) => (i * stepMs) / 1000);
-      const frames: FrameSignature[] = [];
-      onProgress(0, total);
-      let i = 0;
-      for await (const sample of sink.samplesAtTimestamps(timestamps)) {
-        signal.throwIfAborted();
-        if (sample) {
-          try {
-            frames.push(captureSample(sample));
-          } finally {
-            sample.close();
-          }
-        } else {
-          frames.push(null);
-        }
-        i += 1;
-        if (i % 16 === 0 || i === total) onProgress(i, total);
-      }
-      return frames;
-    };
-
-    const readWindow = async (startMs: number, count: number, stepMs: number) => {
-      const frames: FrameSignature[] = Array.from({ length: count }, () => null);
-      const validSlots: number[] = [];
-      const validTimestamps: number[] = [];
-      for (let i = 0; i < count; i += 1) {
-        const tMs = startMs + i * stepMs;
-        if (tMs >= 0 && tMs < durationMs) {
-          validSlots.push(i);
-          validTimestamps.push(tMs / 1000);
-        }
-      }
-      if (!validTimestamps.length) return frames;
-      let cursor = 0;
-      for await (const sample of sink.samplesAtTimestamps(validTimestamps)) {
-        signal.throwIfAborted();
-        const slot = validSlots[cursor];
-        cursor += 1;
-        if (sample) {
-          try {
-            frames[slot] = captureSample(sample);
-          } finally {
-            sample.close();
-          }
-        }
-      }
-      return frames;
-    };
-
-    const close = () => {
-      signal.removeEventListener('abort', dispose);
-      input.dispose();
-    };
-    return { durationMs, readFrame, readAll, readWindow, close };
+    const { openDecodedVideoSampler } = await import(/* webpackChunkName: "visual-demux" */ './decoded-video-sampler');
+    return await openDecodedVideoSampler(file, signal, maxMs, limitMessage);
   } catch (cause) {
-    signal.removeEventListener('abort', dispose);
-    input.dispose();
-    if (signal.aborted || cause instanceof RangeError) throw cause;
+    signal.throwIfAborted();
+    if (cause instanceof RangeError && cause.message === limitMessage) throw cause;
     return null;
   }
 }
@@ -198,10 +87,10 @@ async function openVideoSampler(url: string, signal: AbortSignal) {
       // Ignore picture edges and most of the usual subtitle area.
       context.drawImage(video, video.videoWidth * 0.08, video.videoHeight * 0.06,
         video.videoWidth * 0.84, video.videoHeight * 0.74, 0, 0, frameWidth, frameHeight);
-      return frameSignature(context.getImageData(0, 0, frameWidth, frameHeight).data);
+      return frameEvidence(context.getImageData(0, 0, frameWidth, frameHeight).data);
     };
 
-    const readFrame = async (timeMs: number): Promise<FrameSignature> => {
+    const readEvidence = async (timeMs: number): Promise<FrameEvidence | null> => {
       signal.throwIfAborted();
       if (timeMs < 0 || timeMs >= durationMs) return null;
       if (Math.abs(video.currentTime - timeMs / 1000) > 0.001) {
@@ -209,6 +98,8 @@ async function openVideoSampler(url: string, signal: AbortSignal) {
       }
       return capture();
     };
+
+    const readFrame = async (timeMs: number) => (await readEvidence(timeMs))?.signature ?? null;
 
     const readAll = async (stepMs: number, onProgress: (done: number, total: number) => void) => {
       const frames: FrameSignature[] = [];
@@ -227,7 +118,12 @@ async function openVideoSampler(url: string, signal: AbortSignal) {
       return frames;
     };
 
-    return { durationMs, readFrame, readAll, readWindow, close };
+    const readEvidenceWindow = async (startMs: number, count: number, stepMs: number) => {
+      const frames: (FrameEvidence | null)[] = [];
+      for (let i = 0; i < count; i += 1) frames.push(await readEvidence(startMs + i * stepMs));
+      return frames;
+    };
+    return { durationMs, readAll, readWindow, readEvidenceWindow, close };
   } catch (cause) {
     close();
     throw cause;
@@ -309,7 +205,10 @@ export async function analyzeVisualTransfer(
         sourceSampler = null;
       }
     }
-    if (!sourceSampler || !destSampler) {
+    if (sourceSampler && destSampler) {
+      onStage('Reading frames in timestamp order…');
+    } else {
+      onStage('Reading picture tracks with the video player…');
       if (durationMs > legacyMaxDurationMs + 1) throw new Error(legacyDurationMessage);
       sourceSampler = await openVideoSampler(sourceUrl, signal);
       destSampler = await openVideoSampler(destinationUrl, signal);
@@ -321,8 +220,6 @@ export async function analyzeVisualTransfer(
     // Sample all four target phases so a fractional shift can seed a coarse section.
     const destination = await destSampler.readAll(frameStepMs,
       (done, total) => onStage(`Reading destination frames (${done}/${total})…`));
-    destSampler.close();
-    destSampler = null;
     signal.throwIfAborted();
     onStage('Matching picture sequences across cuts…');
     const worker = new Worker(new URL(/* webpackChunkName: "visual-transfer-worker" */ './visual-transfer.worker.ts', import.meta.url));
@@ -372,7 +269,9 @@ export async function analyzeVisualTransfer(
       }
       refined.push({ ...section, source: finalSpan, offsetMs, evidence: [finalSpan] });
     }
-    return transferMediaSections(refined, cues);
+    const initial = transferMediaSections(refined, cues);
+    return await recoverVisualBoundaryCues(initial, sourceSampler.readEvidenceWindow, destSampler.readEvidenceWindow,
+      sourceSampler.durationMs, Math.min(durationMs, destSampler.durationMs));
   } finally {
     sourceSampler?.close();
     destSampler?.close();

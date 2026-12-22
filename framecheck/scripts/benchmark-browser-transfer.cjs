@@ -12,6 +12,7 @@ const terminalMessage = /matched sections? ·|No reliable shared|Audio transfer 
 const durationGuard = /up to 10 minutes/;
 const toMiB = (bytes) => Math.round(bytes / 1048576 * 10) / 10;
 const disableAudioDecoder = process.env.FRAMECHECK_BENCHMARK_DISABLE_AUDIO_DECODER === '1';
+const disableVideoDecoder = process.env.FRAMECHECK_BENCHMARK_DISABLE_VIDEO_DECODER === '1';
 
 async function sampleMemory(pid) {
   const child = spawn('python', [resolve(__dirname, 'sample-browser-memory.py'), String(pid)], {
@@ -94,11 +95,14 @@ async function measure(entry, directory, url) {
     if (disableAudioDecoder) {
       await page.addInitScript(() => Object.defineProperty(window, 'AudioDecoder', { value: undefined }));
     }
+    if (disableVideoDecoder) {
+      await page.addInitScript(() => Object.defineProperty(window, 'VideoDecoder', { value: undefined }));
+    }
     page.setDefaultTimeout(15000);
     await page.goto(url);
     await page.locator('input[accept^="video/"]').first().setInputFiles(resolve(directory, target));
     await expect(page.getByRole('heading', { name: parse(target).name, exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Compare', exact: true }).click();
+    await page.getByRole('button', { name: 'Conform', exact: true }).click();
     await page.getByRole('button', { name: `Transfer by ${method}`, exact: true }).click();
     const transfer = page.getByRole('region', { name: `${method === 'audio' ? 'Audio' : 'Picture'} subtitle transfer` });
     await transfer.getByLabel('Source video').setInputFiles(resolve(directory, source));
@@ -116,7 +120,7 @@ async function measure(entry, directory, url) {
       return { messages, observer };
     });
     const stopSampling = await sampleMemory(server.process().pid);
-    const terminal = transfer.locator('[role=status], [role=alert]').filter({ hasText: terminalMessage });
+    const terminal = transfer.getByRole('status').filter({ hasText: terminalMessage }).or(transfer.getByRole('alert'));
     const started = performance.now();
     let message, elapsedMs, memory;
     try {
@@ -142,6 +146,7 @@ async function measure(entry, directory, url) {
     if (entry.expectNoMatch && !message.startsWith('No reliable shared')) {
       throw new Error(`${name} should reject the video pair: ${message}`);
     }
+    if (!terminalMessage.test(message)) throw new Error(name + ': ' + message);
     if (!message.includes('matched')) return { ...base, accuracy: evaluateSrt('', cues, method === 'audio' ? 32 : 250) };
     const checkbox = transfer.getByRole('checkbox', { name: /Exclude .*unresolved/ });
     if (await checkbox.count()) await checkbox.check();
@@ -168,7 +173,7 @@ async function main() {
   http.listen(0, '127.0.0.1');
   await once(http, 'listening');
   try {
-    const report = { version: 1, disableAudioDecoder, platform: process.platform, osRelease: release(), cpu: cpus()[0].model,
+    const report = { version: 1, disableAudioDecoder, disableVideoDecoder, platform: process.platform, osRelease: release(), cpu: cpus()[0].model,
       logicalCpus: cpus().length, totalMemoryMiB: toMiB(totalmem()), results: [] };
     for (let iteration = 1; iteration <= runs; iteration++) {
       for (const entry of selected) {
