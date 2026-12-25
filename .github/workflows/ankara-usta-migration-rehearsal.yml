@@ -8,6 +8,7 @@ on:
       - 'ankara-usta-app/supabase/migrations/**'
       - 'ankara-usta-app/supabase/tests/remote/migration_gap_rehearsal.sql'
       - 'ankara-usta-app/supabase/tests/remote/migration_gap_data_*.sql'
+      - 'ankara-usta-app/supabase/tests/remote/migration_gap_restore_rehearsal.sh'
       - 'ankara-usta-app/docs/operations/production-applied-migrations.txt'
 
 permissions:
@@ -63,6 +64,10 @@ jobs:
           set -euo pipefail
           psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -v ON_ERROR_STOP=1 \
             -f "$GITHUB_WORKSPACE/ankara-usta-app/supabase/tests/remote/migration_gap_data_fixture.sql"
+
+      - name: Restore healthy v20 backup and block orphaned export
+        shell: bash
+        run: bash ankara-usta-app/supabase/tests/remote/migration_gap_restore_rehearsal.sh
 
       - name: Apply all missing migrations and assert schema contract
         shell: bash
