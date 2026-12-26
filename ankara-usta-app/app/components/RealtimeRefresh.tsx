@@ -11,10 +11,12 @@ export default function RealtimeRefresh({
   channelName,
   subscriptions,
   label = 'Canlı güncellemeler',
+  reconcileIntervalMs,
 }: {
   channelName: string;
   subscriptions: RealtimeSubscription[];
   label?: string;
+  reconcileIntervalMs?: number;
 }) {
   const router = useRouter();
   const [state, setState] = useState<ConnectionState>('connecting');
@@ -45,8 +47,15 @@ export default function RealtimeRefresh({
     function onOnline() {
       if (disposed) return;
       setState('connecting');
+      setReconnectCount(count => count + 1);
       catchUp();
     }
+
+    // A subscribed socket can still miss an individual update. Keep the
+    // visible job room aligned with its authenticated server snapshot.
+    const reconcileTimer = reconcileIntervalMs === undefined ? undefined : setInterval(() => {
+      if (navigator.onLine && document.visibilityState === 'visible') catchUp();
+    }, reconcileIntervalMs);
 
     window.addEventListener('offline', onOffline);
     window.addEventListener('online', onOnline);
@@ -56,6 +65,7 @@ export default function RealtimeRefresh({
     function cleanup() {
       disposed = true;
       if (refreshTimer) clearTimeout(refreshTimer);
+      if (reconcileTimer !== undefined) clearInterval(reconcileTimer);
       window.removeEventListener('offline', onOffline);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('focus', catchUp);
@@ -102,7 +112,7 @@ export default function RealtimeRefresh({
       });
       return cleanup;
     }
-  }, [channelName, router, subscriptionsKey, reconnectCount]);
+  }, [channelName, router, subscriptionsKey, reconnectCount, reconcileIntervalMs]);
 
   function handleAction() {
     if (state !== 'live') {

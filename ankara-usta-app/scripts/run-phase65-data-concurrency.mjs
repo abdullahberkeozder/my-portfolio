@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
 import {assertStagingTarget} from './staging-target.mjs';
 
@@ -16,6 +15,7 @@ const options={auth:{persistSession:false,autoRefreshToken:false}};
 const makePublic=()=>createClient(process.env.E2E_SUPABASE_URL,process.env.E2E_SUPABASE_KEY,options);
 const admin=createClient(process.env.E2E_SUPABASE_URL,process.env.E2E_SUPABASE_SERVICE_ROLE_KEY,options);
 const customerA=makePublic(),customerB=makePublic(),professionalA=makePublic(),professionalB=makePublic();
+const raceRequestKey='f93986b7-1b8f-4b0e-8d56-11e0a042e70e';
 
 async function authenticate(client,email,password,label){
   const {data,error}=await client.auth.signInWithPassword({email,password});
@@ -37,7 +37,7 @@ function requireRpc(result,label){
 }
 
 async function createOpenRequest(customer){
-  const key=randomUUID();
+  const key=raceRequestKey;
   const draft=requireRpc(await rpc(customer,'upsert_request_draft',{
     p_idempotency_key:key,p_service_id:'tv-duvar-montaji',p_delivery_model:'package',
     p_answers:{'tv-size':'32–49 inç','wall-type':'Beton / tuğla',bracket:'Evet, hazır'},
@@ -58,7 +58,7 @@ try{
   assert.equal(customerUserA.id,customerUserB.id,'Concurrent customer sessions must represent the same owner');
   assert.notEqual(professionalUserA.id,professionalUserB.id,'Acceptance race requires two professionals');
 
-  const draftKey=randomUUID();
+  const draftKey='12c1103d-8836-44e3-9820-0ebfd4d46fbe';
   const draftArgs={
     p_idempotency_key:draftKey,p_service_id:'tv-duvar-montaji',p_delivery_model:'package',
     p_answers:{'tv-size':'32–49 inç','wall-type':'Beton / tuğla',bracket:'Evet, hazır'},
@@ -88,6 +88,12 @@ try{
   const [quoteA,quoteB]=await Promise.all([
     rpc(professionalA,'create_quote_version',quoteArgs),rpc(professionalB,'create_quote_version',quoteArgs),
   ]).then(results=>results.map((result,index)=>requireRpc(result,`Professional ${index?'B':'A'} quote`)));
+  assert.notEqual(quoteA.id,quoteB.id);
+  const before=await admin.from('quotes').select('id,status,tradesperson_id').in('id',[quoteA.id,quoteB.id]);
+  assert.equal(before.error,null);
+  assert.equal(before.data.length,2);
+  assert.ok(before.data.every(row=>row.status==='submitted'),'Both offers must still be valid before the race');
+  assert.deepEqual(new Set(before.data.map(row=>row.tradesperson_id)),new Set([professionalUserA.id,professionalUserB.id]));
 
   const acceptanceResults=await Promise.all([
     rpc(customerA,'accept_quote',{p_quote_id:quoteA.id}),rpc(customerB,'accept_quote',{p_quote_id:quoteB.id}),

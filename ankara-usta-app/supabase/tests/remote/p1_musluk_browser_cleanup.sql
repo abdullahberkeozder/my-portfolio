@@ -18,6 +18,7 @@ create temporary table p1_browser_jobs on commit drop as
 select id from public.jobs where request_id in(select id from p1_browser_requests);
 
 set local session_replication_role=replica;
+delete from public.notification_outbox where event_id in(select id from public.job_events where job_id in(select id from p1_browser_jobs));
 delete from public.job_events where job_id in(select id from p1_browser_jobs);
 delete from public.job_messages where job_id in(select id from p1_browser_jobs);
 delete from public.inspection_appointments where job_id in(select id from p1_browser_jobs);

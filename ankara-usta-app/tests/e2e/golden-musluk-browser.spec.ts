@@ -75,7 +75,7 @@ test('Musluk Değişimi: wizarddan iki oturumlu iş tamamlamaya gerçek tarayıc
   await locationStep.focus();
   await expect(locationStep).toBeFocused();
   await locationStep.press('Enter');
-  await wizard.getByRole('tab',{name:/Liste ile Seç/i}).click();
+  await wizard.getByRole('group',{name:'Konum seçim yöntemi'}).getByRole('button',{name:'Listeden seç',exact:true}).click();
   await wizard.getByLabel('İlçe Seçin').selectOption('Sincan');
   await wizard.getByLabel('Mahalle / Semt').selectOption('Törekent');
   await wizard.getByRole('button',{name:'Özeti gör',exact:true}).click();
@@ -147,6 +147,20 @@ test('Musluk Değişimi: wizarddan iki oturumlu iş tamamlamaya gerçek tarayıc
       await expect(participant.getByText(customerMessage,{exact:true})).toHaveCount(1,{timeout:20_000});
       await expect(participant.getByText(professionalMessage,{exact:true})).toHaveCount(1,{timeout:20_000});
     }
+
+    // Leave one participant offline while the other writes a new message.
+    const offlineMessage=`Yeniden bağlantı fixture ${randomUUID()}`;
+    await page.context().setOffline(true);
+    try{
+      await expect(page.getByRole('button',{name:'Yeniden bağlan',exact:true})).toBeVisible();
+      await professional.page.getByLabel('Mesajınızı buraya yazın...').fill(offlineMessage);
+      await professional.page.getByRole('button',{name:'Gönder →'}).click();
+      await expect(professional.page.getByText(offlineMessage,{exact:true})).toHaveCount(1,{timeout:20_000});
+    }finally{await page.context().setOffline(false);}
+    const reconnect=page.getByRole('button',{name:'Yeniden bağlan',exact:true});
+    if(await reconnect.isVisible())await reconnect.click();
+    await expect(page.locator('.realtime-indicator.is-live')).toBeVisible({timeout:30_000});
+    await expect(page.getByText(offlineMessage,{exact:true})).toHaveCount(1,{timeout:20_000});
 
     // Professional starts and delivers; customer receives each transition and completes.
     await confirmJobAction(professional.page,'İşe başla');

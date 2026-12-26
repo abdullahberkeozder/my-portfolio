@@ -104,7 +104,35 @@ describe('RealtimeRefresh Component (Resilience & Recovery Contract)', () => {
     });
 
     expect(screen.getByRole('status')).toHaveTextContent('Bağlanıyor…');
+    expect(mockSupabase.channel).toHaveBeenLastCalledWith('customer-test_1');
+    act(() => statusCallback('SUBSCRIBED'));
     await waitFor(() => expect(mockRouter.refresh).toHaveBeenCalled());
+  });
+
+  it('reconciles a visible online room even when a change event is missed', () => {
+    vi.useFakeTimers();
+    const visible = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    const {unmount} = render(<RealtimeRefresh channelName="job-room" subscriptions={[]} reconcileIntervalMs={8_000}/>);
+    try {
+      act(() => vi.advanceTimersByTime(8_300));
+      expect(mockRouter.refresh).toHaveBeenCalledTimes(1);
+      online.mockReturnValue(false);
+      act(() => vi.advanceTimersByTime(8_300));
+      expect(mockRouter.refresh).toHaveBeenCalledTimes(1);
+      online.mockReturnValue(true);
+      visible.mockReturnValue('hidden');
+      act(() => vi.advanceTimersByTime(8_300));
+      expect(mockRouter.refresh).toHaveBeenCalledTimes(1);
+      unmount();
+      visible.mockReturnValue('visible');
+      act(() => vi.advanceTimersByTime(8_300));
+      expect(mockRouter.refresh).toHaveBeenCalledTimes(1);
+    } finally {
+      online.mockRestore();
+      visible.mockRestore();
+      vi.useRealTimers();
+    }
   });
 
   it('allows user to trigger manual reconnection on error', () => {
