@@ -30,7 +30,7 @@ async function createDisputeFixture(){
       authenticate(professional,env('E2E_GOLDEN_TRADESPERSON_EMAIL'),env('E2E_GOLDEN_TRADESPERSON_PASSWORD'),'Usta'),
     ]);
     if(customerUser.id===professionalUser.id)throw new Error('Uyuşmazlık fixture tarafları farklı hesaplar olmalı.');
-    const runId=randomUUID();
+    const runId='22813d62-aeb2-4fe1-94a0-337c8cc3f045';
     const draft=await rpc<{id:string}>(customer,'upsert_request_draft',{
       p_idempotency_key:runId,p_service_id:'musluk-degisimi',p_delivery_model:'package',
       p_answers:{'faucet-type':'Mutfak bataryası','part-available':'Evet, yeni bataryayı aldım','shutoff-valve':'Evet, su kesilebiliyor'},

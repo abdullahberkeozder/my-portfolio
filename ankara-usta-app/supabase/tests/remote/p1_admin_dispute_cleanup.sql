@@ -1,10 +1,15 @@
 begin;
 create temporary table p1_admin_requests(id uuid primary key) on commit drop;
 insert into p1_admin_requests(id) select distinct request_id from public.quotes where note like 'P1 ADMIN DISPUTE %';
+insert into p1_admin_requests(id)
+select r.id from public.service_requests r join auth.users u on u.id=r.customer_id
+where u.email='u3-customer@orkestra.example' and r.idempotency_key='22813d62-aeb2-4fe1-94a0-337c8cc3f045'
+on conflict do nothing;
 create temporary table p1_admin_jobs on commit drop as select id from public.jobs where request_id in(select id from p1_admin_requests);
 create temporary table p1_admin_disputes on commit drop as select id from public.dispute_cases where job_id in(select id from p1_admin_jobs);
 
 set local session_replication_role=replica;
+delete from public.notification_outbox where event_id in(select id from public.job_events where job_id in(select id from p1_admin_jobs));
 delete from public.dispute_events where dispute_id in(select id from p1_admin_disputes);
 delete from public.dispute_evidence where dispute_id in(select id from p1_admin_disputes);
 delete from public.dispute_statements where dispute_id in(select id from p1_admin_disputes);

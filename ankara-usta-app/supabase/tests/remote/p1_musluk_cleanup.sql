@@ -13,6 +13,9 @@ create temporary table p1_musluk_jobs on commit drop as
 select id from public.jobs where request_id in(select id from p1_musluk_requests);
 
 set local session_replication_role=replica;
+delete from public.notification_outbox where event_id in(
+  select id from public.job_events where job_id in(select id from p1_musluk_jobs)
+);
 delete from public.job_events where job_id in(select id from p1_musluk_jobs);
 delete from public.job_messages where job_id in(select id from p1_musluk_jobs);
 delete from public.inspection_appointments where job_id in(select id from p1_musluk_jobs);
@@ -28,13 +31,14 @@ delete from public.quote_revision_requests where quote_id in(
   select id from public.quotes where request_id in(select id from p1_musluk_requests)
 );
 delete from public.quotes where request_id in(select id from p1_musluk_requests);
-set local session_replication_role=origin;
 delete from public.request_conversation_messages where conversation_id in(
   select id from public.request_conversations where request_id in(select id from p1_musluk_requests)
 );
 delete from public.request_conversations where request_id in(select id from p1_musluk_requests);
 delete from public.request_invitation_events where request_id in(select id from p1_musluk_requests);
 delete from public.request_invitations where request_id in(select id from p1_musluk_requests);
+set local session_replication_role=origin;
+delete from public.request_media where request_id in(select id from p1_musluk_requests);
 delete from public.request_matches where request_id in(select id from p1_musluk_requests);
 delete from public.matching_runs where request_id in(select id from p1_musluk_requests);
 delete from public.service_requests where id in(select id from p1_musluk_requests);
