@@ -80,11 +80,9 @@ test('same browser keeps customer A draft isolated from customer B',async({page}
   await signIn(page,process.env.E2E_CUSTOMER_EMAIL!,process.env.E2E_CUSTOMER_PASSWORD!,requestPath);
   await expect(page.getByRole('heading',{name:'Kayıtlı taslağınız var'})).toBeVisible();
   await page.getByRole('button',{name:'Hesabımdaki taslağa devam et'}).click();
-  await expect(page.getByRole('heading',{name:'İsterseniz fotoğraf veya video ekleyin'})).toBeVisible();
-  const restoredDraftId=await page.evaluate(()=>{
-    const entries=Object.entries(localStorage).filter(([key])=>key.startsWith('orkestra:draft:v2:'));
-    const draft=entries.map(([,value])=>JSON.parse(value)).find(value=>value.requestId);
-    return draft?.requestId as string|undefined;
-  });
-  expect(restoredDraftId).toBe(customerADraftId);
+  await expect(page.getByRole('heading',{name:'Görsel eklemek ister misiniz?',exact:true})).toBeVisible();
+  await expect.poll(()=>page.evaluate(key=>{
+    const stored=localStorage.getItem(key);
+    return stored ? JSON.parse(stored).requestId as string|undefined : undefined;
+  },customerALocalKeys[0])).toBe(customerADraftId);
 });

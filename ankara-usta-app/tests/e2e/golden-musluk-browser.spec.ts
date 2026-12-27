@@ -38,6 +38,16 @@ async function confirmJobAction(page:Page,action:string){
   await dialog.getByRole('button',{name:'Evet, İşlemi Onayla →',exact:true}).click();
 }
 
+async function expectAddressUnavailable(page:Page,path:string,heading:ReturnType<Page['getByRole']>,address:string){
+  const response=await page.goto(path);
+  expect(response?.ok()).toBe(true);
+  await expect(heading).toBeVisible();
+  await expect(page.getByPlaceholder('Örn: Tunalı Hilmi Cad. No: 42')).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Kayıtlı İş Adresi',exact:true})).toHaveCount(0);
+  await expect(page.getByText(address,{exact:false})).toHaveCount(0);
+  expect(await response!.text()).not.toContain(address);
+}
+
 test.afterEach(async({page})=>{
   // Failure artifacts must never retain credentials in visible form fields.
   await page.locator('input').evaluateAll(inputs=>inputs.forEach(input=>{
@@ -100,11 +110,14 @@ test('Musluk Değişimi: wizarddan iki oturumlu iş tamamlamaya gerçek tarayıc
   await expect(page.getByRole('link',{name:'Talebi görüntüle'})).toHaveAttribute('href',`/taleplerim/${requestId}/teklifler?created=1`);
 
   const professional=await openProfessional(browser);
+  const address=`S2 E2E Test Sokak No: 41 ${randomUUID()}`;
   try{
     // Professional reviews the real request scope and creates the first quote.
     await professional.page.goto(`/usta/teklifler/${requestId}`);
     await expect(professional.page.getByRole('heading',{name:'Musluk Değişimi',level:1})).toBeVisible();
     await expect(professional.page.getByText('Mutfak bataryası',{exact:true})).toBeVisible();
+    const conversationPath=await professional.page.getByRole('link',{name:'Görüşmeye git',exact:true}).getAttribute('href');
+    expect(conversationPath).toMatch(new RegExp(`^/gorusmeler/${requestId}/`));
     await professional.page.getByLabel('İşçilik Ücreti (TL)').fill('850');
     await professional.page.getByLabel('Malzeme Ücreti (TL)').fill('150');
     await professional.page.getByLabel('Tahmini Süre (Dakika)').fill('90');
@@ -113,11 +126,24 @@ test('Musluk Değişimi: wizarddan iki oturumlu iş tamamlamaya gerçek tarayıc
     await professional.page.getByLabel('Hariç Kapsam').fill('Yeni batarya bedeli\nTesisat hattı onarımı');
     const quoteMarker=`P1 BROWSER MUSLUK ${randomUUID()}`;
     await professional.page.getByLabel('Müşteriye Not').fill(quoteMarker);
+    const quoteResponse=professional.page.waitForResponse(response=>
+      new URL(response.url()).pathname==='/api/quotes'&&response.request().method()==='POST');
     await professional.page.getByRole('button',{name:'Yeni Teklif Sürümünü Gönder →'}).click();
-    await expect(professional.page.getByRole('status').filter({hasText:'Teklifin 1. sürümü gönderildi.'})).toBeVisible();
+    const createdQuote=await quoteResponse;
+    expect(createdQuote.ok()).toBe(true);
+    const {quote}=await createdQuote.json() as {quote:{id:string;version:number}};
+    expect(quote.version).toBe(1);
+
+    await test.step('Kabul öncesi müşteri ve usta tarayıcılarında tam adres yok',async()=>{
+      await expectAddressUnavailable(professional.page,`/usta/teklifler/${requestId}`,professional.page.getByRole('heading',{name:'Musluk Değişimi',level:1}),address);
+      for(const participant of [page,professional.page]){
+        await expectAddressUnavailable(participant,conversationPath!,participant.getByRole('heading',{name:'İş öncesi görüşme',exact:true}),address);
+        await expectAddressUnavailable(participant,`/teklifler/${quote.id}`,participant.getByRole('heading',{name:'Teklif · Sürüm 1',exact:true}),address);
+      }
+      await expectAddressUnavailable(page,`/taleplerim/${requestId}/teklifler`,page.getByRole('table',{name:'Teklif karşılaştırma matrisi'}),address);
+    });
 
     // Customer compares and accepts through the product confirmation contract.
-    await page.goto(`/taleplerim/${requestId}/teklifler`);
     await expect(page.getByText(quoteMarker,{exact:true})).toBeVisible();
     await expect(page.getByRole('table',{name:'Teklif karşılaştırma matrisi'})).toBeVisible();
     await page.getByRole('button',{name:'Bu teklifi kabul et',exact:true}).click();
@@ -128,6 +154,19 @@ test('Musluk Değişimi: wizarddan iki oturumlu iş tamamlamaya gerçek tarayıc
     await page.waitForURL(/\/islerim\/[0-9a-f-]{36}$/,{timeout:20_000});
     const jobId=new URL(page.url()).pathname.split('/').at(-1)!;
 
+    await test.step('Kabul sonrası müşteri kaydeder, seçilen usta tam adresi görür',async()=>{
+      await page.getByRole('tab',{name:'Keşif ve adres',exact:true}).click();
+      await page.getByPlaceholder('Örn: Tunalı Hilmi Cad. No: 42').fill(address);
+      const addressResponse=page.waitForResponse(response=>
+        new URL(response.url()).pathname===`/api/jobs/${jobId}/address`&&response.request().method()==='POST');
+      await page.getByRole('button',{name:'Adresi Güncelle →',exact:true}).click();
+      expect((await addressResponse).ok()).toBe(true);
+      await professional.page.goto(`/islerim/${jobId}`);
+      await professional.page.getByRole('tab',{name:'Keşif ve adres',exact:true}).click();
+      await expect(professional.page.getByRole('heading',{name:'Kayıtlı İş Adresi',exact:true})).toBeVisible();
+      await expect(professional.page.getByText(address,{exact:true})).toBeVisible();
+      await page.reload();
+    });
     await professional.page.goto(`/islerim/${jobId}`);
     await Promise.all([
       expect(page.locator('.realtime-indicator.is-live')).toBeVisible({timeout:20_000}),
@@ -140,8 +179,8 @@ test('Musluk Değişimi: wizarddan iki oturumlu iş tamamlamaya gerçek tarayıc
     await page.getByLabel('Mesajınızı buraya yazın...').fill(customerMessage);
     await professional.page.getByLabel('Mesajınızı buraya yazın...').fill(professionalMessage);
     await Promise.all([
-      page.getByRole('button',{name:'Gönder →'}).click(),
-      professional.page.getByRole('button',{name:'Gönder →'}).click(),
+      page.getByRole('button',{name:'Gönder →',exact:true}).click(),
+      professional.page.getByRole('button',{name:'Gönder →',exact:true}).click(),
     ]);
     for(const participant of [page,professional.page]){
       await expect(participant.getByText(customerMessage,{exact:true})).toHaveCount(1,{timeout:20_000});
@@ -154,7 +193,7 @@ test('Musluk Değişimi: wizarddan iki oturumlu iş tamamlamaya gerçek tarayıc
     try{
       await expect(page.getByRole('button',{name:'Yeniden bağlan',exact:true})).toBeVisible();
       await professional.page.getByLabel('Mesajınızı buraya yazın...').fill(offlineMessage);
-      await professional.page.getByRole('button',{name:'Gönder →'}).click();
+      await professional.page.getByRole('button',{name:'Gönder →',exact:true}).click();
       await expect(professional.page.getByText(offlineMessage,{exact:true})).toHaveCount(1,{timeout:20_000});
     }finally{await page.context().setOffline(false);}
     const reconnect=page.getByRole('button',{name:'Yeniden bağlan',exact:true});
