@@ -1,8 +1,9 @@
 import { Router } from "express";
-import type { DailyActivityDay, DailyQuest } from "@zekalab/shared";
+import type { CognitiveCategory, DailyActivityDay, DailyQuest } from "@zekalab/shared";
 import { getDb } from "../db/client.js";
 import { authMiddleware, requireRole } from "../middleware/auth.js";
 import { generateProceduralRavenPuzzle } from "../services/ravenGenerator.js";
+import { generateProceduralPuzzle } from "../services/proceduralEngine.js";
 
 export const analyticsRouter = Router();
 
@@ -282,4 +283,25 @@ analyticsRouter.get("/raven-preview", (req, res) => {
     req.query.rule === "distribution_of_3" ? "distribution_of_3" : "rotate_90_cw_and_inc_dots";
   const seed = req.query.seed ? Number(req.query.seed) || 0 : Math.floor(Math.random() * 100);
   res.json(generateProceduralRavenPuzzle(rule, seed));
+});
+
+/**
+ * GET /api/analytics/procedural-preview
+ * Anti-spoiler live procedural visualSpec preview for the 4-domain Arena lab.
+ */
+analyticsRouter.get("/procedural-preview", (req, res) => {
+  const rawCat = String(req.query.category ?? "spatial");
+  const category: CognitiveCategory = (
+    ["logic", "numeric", "verbal", "spatial"] as const
+  ).includes(rawCat as CognitiveCategory)
+    ? (rawCat as CognitiveCategory)
+    : "spatial";
+  const elo = req.query.elo ? Math.max(1000, Math.min(1700, Number(req.query.elo) || 1320)) : 1320;
+  const seed = req.query.seed ? Math.abs(Math.floor(Number(req.query.seed) || 1)) : Date.now();
+  const puzzle = generateProceduralPuzzle(category, elo, seed);
+  res.json({
+    category: puzzle.category,
+    difficultyRating: puzzle.difficultyRating,
+    visualSpec: puzzle.visualSpec,
+  });
 });

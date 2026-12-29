@@ -10,6 +10,7 @@ import {
   Layers,
   Lightbulb,
   Play,
+  RefreshCw,
   RotateCcw,
   Sigma,
   Sparkles,
@@ -230,6 +231,20 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
   const { toast } = useToast();
   const [selectedCat, setSelectedCat] = useState<CognitiveCategory | "all">("all");
   const [previewTab, setPreviewTab] = useState<"raven" | "ordering" | "function" | "analogy">("raven");
+  const [preferProcedural, setPreferProcedural] = useState(false);
+  const [labSeed, setLabSeed] = useState(1);
+  const [shufflingLab, setShufflingLab] = useState(false);
+  const [labSpecs, setLabSpecs] = useState<{
+    raven: Record<string, unknown>;
+    ordering: OrderingSlotsSpec;
+    function: FunctionMachineSpec;
+    analogy: AnalogyBridgeSpec;
+  }>({
+    raven: PREVIEW_RAVEN_SPEC,
+    ordering: PREVIEW_ORDERING_SPEC,
+    function: PREVIEW_FUNCTION_SPEC,
+    analogy: PREVIEW_ANALOGY_SPEC,
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState(typeof navigator !== "undefined" ? !navigator.onLine : false);
@@ -349,6 +364,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
           mode: categoryToStart === "all" ? "adaptive" : "category_drill",
           categoryFilter: categoryToStart === "all" ? undefined : categoryToStart,
           questionCount: categoryToStart === "all" ? 5 : 3,
+          preferProcedural,
         });
         playClick();
         setSessionId(res.sessionId);
@@ -370,8 +386,33 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
         setLoading(false);
       }
     },
-    [role]
+    [role, preferProcedural]
   );
+
+  const handleShufflePreview = async () => {
+    const categoryMap: Record<typeof previewTab, CognitiveCategory> = {
+      raven: "spatial",
+      ordering: "logic",
+      function: "numeric",
+      analogy: "verbal",
+    };
+    const nextSeed = labSeed + 1;
+    setLabSeed(nextSeed);
+    setShufflingLab(true);
+    try {
+      const elo = analyticsQuery.data?.user.currentElo ?? 1320;
+      const res = await api.getProceduralPreview(categoryMap[previewTab], nextSeed * 37, elo);
+      setLabSpecs((prev) => ({
+        ...prev,
+        [previewTab]: res.visualSpec,
+      }));
+      playClick();
+    } catch {
+      // Keep current preview on network error
+    } finally {
+      setShufflingLab(false);
+    }
+  };
 
   const startNewSession = () => void startSessionFor(selectedCat);
 
@@ -649,8 +690,31 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
 
             {/* Calm Category Segmented Selector */}
             <div className="mt-8">
-              <div className="mb-2.5 text-xs font-medium text-[var(--text-muted)]">
-                {locale === "tr" ? "Odak Alanı" : "Focus Domain"}
+              <div className="mb-2.5 flex items-center justify-between gap-3">
+                <span className="text-xs font-medium text-[var(--text-muted)]">
+                  {locale === "tr" ? "Odak Alanı" : "Focus Domain"}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={preferProcedural}
+                  onClick={() => {
+                    playClick();
+                    setPreferProcedural((prev) => !prev);
+                  }}
+                  className={`inline-flex items-center gap-1.5 text-xs font-medium transition ${
+                    preferProcedural
+                      ? "text-[#16A34A] dark:text-[#22C55E]"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full transition-colors ${
+                      preferProcedural ? "bg-[#16A34A] dark:bg-[#22C55E]" : "bg-[var(--border-strong)]"
+                    }`}
+                  />
+                  {locale === "tr" ? "Sonsuz Prosedürel" : "Infinite Procedural"}
+                </button>
               </div>
               <div
                 role="group"
@@ -705,7 +769,7 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
           {/* Right Column: Single Clean Interactive Lab Card (zero nested borders) */}
           <div className="lg:col-span-6">
             <div className="surface-card p-5 sm:p-6">
-              <div className="mb-4 border-b border-[var(--border-hairline)] pb-3">
+              <div className="mb-4 flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
                 <div
                   role="tablist"
                   aria-label={locale === "tr" ? "Önizleme Laboratuvarı" : "Preview Lab"}
@@ -735,17 +799,44 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
                     </button>
                   ))}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => void handleShufflePreview()}
+                  disabled={shufflingLab}
+                  aria-label={locale === "tr" ? "Yeni örnek üret" : "Generate new example"}
+                  title={locale === "tr" ? "Yeni örnek üret" : "New example"}
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] transition hover:bg-[var(--bg-surface-elevated)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${shufflingLab ? "animate-spin" : ""}`} />
+                </button>
               </div>
 
-              {previewTab === "raven" && <RavenMatrixSvg spec={PREVIEW_RAVEN_SPEC} compact />}
+              {previewTab === "raven" && (
+                <RavenMatrixSvg key={`raven-${labSeed}`} spec={labSpecs.raven} compact />
+              )}
               {previewTab === "ordering" && (
-                <InteractiveOrderingBoard spec={PREVIEW_ORDERING_SPEC} locale={locale} compact />
+                <InteractiveOrderingBoard
+                  key={`ordering-${labSeed}`}
+                  spec={labSpecs.ordering}
+                  locale={locale}
+                  compact
+                />
               )}
               {previewTab === "function" && (
-                <FunctionMachineBoard spec={PREVIEW_FUNCTION_SPEC} locale={locale} compact />
+                <FunctionMachineBoard
+                  key={`function-${labSeed}`}
+                  spec={labSpecs.function}
+                  locale={locale}
+                  compact
+                />
               )}
               {previewTab === "analogy" && (
-                <AnalogyBridgeBoard spec={PREVIEW_ANALOGY_SPEC} locale={locale} compact />
+                <AnalogyBridgeBoard
+                  key={`analogy-${labSeed}`}
+                  spec={labSpecs.analogy}
+                  locale={locale}
+                  compact
+                />
               )}
             </div>
           </div>
@@ -805,6 +896,11 @@ export const ArenaView: React.FC<ArenaViewProps> = ({ role, locale, quickLaunch,
 
           <span className="text-xs font-medium text-[var(--text-muted)]">
             {catMeta[locale]} · Elo {currentQuestion.difficultyRating}
+            {currentQuestion.cognitiveTags?.includes("procedural")
+              ? locale === "tr"
+                ? " · Prosedürel"
+                : " · Procedural"
+              : ""}
           </span>
         </div>
 

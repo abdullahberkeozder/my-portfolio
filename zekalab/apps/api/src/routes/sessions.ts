@@ -5,6 +5,7 @@ import { getDb } from "../db/client.js";
 import { firebaseProjection } from "../firebase/admin.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { computeAwardedPoints, computeGlickoEloUpdate } from "../services/rating.js";
+import { generateProceduralPuzzle } from "../services/proceduralEngine.js";
 
 const UuidSchema = z.string().uuid();
 
@@ -12,6 +13,7 @@ const StartSessionSchema = z.object({
   mode: z.enum(["adaptive", "tournament", "category_drill"]).default("adaptive"),
   categoryFilter: CognitiveCategorySchema.optional(),
   questionCount: z.number().int().min(3).max(10).default(5),
+  preferProcedural: z.boolean().optional().default(false),
 });
 
 const SubmitAnswerSchema = z.object({
@@ -35,18 +37,11 @@ sessionsRouter.post("/start", authMiddleware, async (req, res, next) => {
       return;
     }
 
-    const { mode, categoryFilter, questionCount } = parsed.data;
+    const { mode, categoryFilter, questionCount, preferProcedural } = parsed.data;
     const user = req.user!;
     const db = getDb();
 
-    const params: unknown[] = [user.currentElo, user.id, questionCount];
-    let whereClause = "WHERE q.status = 'published' AND q.active_version_id IS NOT NULL";
-    if (categoryFilter) {
-      params.push(categoryFilter);
-      whereClause += ` AND q.category = $4`;
-    }
-
-    const qRows = await db.query<{
+    type SessionQuestionRow = {
       question_id: string;
       question_version_id: string;
       category: "logic" | "numeric" | "verbal" | "spatial";
@@ -57,41 +52,132 @@ sessionsRouter.post("/start", authMiddleware, async (req, res, next) => {
       options_en: [string, string, string, string];
       cognitive_tags: string[];
       visual_spec: Record<string, unknown> | null;
-    }>(
-      `SELECT
-         q.id AS question_id,
-         qv.id AS question_version_id,
-         q.category,
-         q.difficulty_rating,
-         qv.prompt_tr,
-         qv.prompt_en,
-         qv.options_tr,
-         qv.options_en,
-         q.cognitive_tags,
-         qv.visual_spec
-       FROM questions q
-       JOIN question_versions qv ON qv.id = q.active_version_id
-       ${whereClause}
-       ORDER BY
-         CASE WHEN EXISTS (
-           SELECT 1
-           FROM session_answers sa
-           JOIN sessions s ON s.id = sa.session_id
-           WHERE s.user_id = $2 AND sa.question_version_id = qv.id
-         ) THEN 1 ELSE 0 END ASC,
-         ABS(q.difficulty_rating - $1) ASC,
-         q.created_at ASC
-       LIMIT $3`,
-      params
-    );
+    };
 
-    if (qRows.rows.length === 0) {
+    let selectedRows: SessionQuestionRow[] = [];
+
+    if (!preferProcedural) {
+      const params: unknown[] = [user.currentElo, user.id, questionCount];
+      let whereClause = `WHERE q.status = 'published' AND q.active_version_id IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1
+          FROM session_answers sa
+          JOIN sessions s ON s.id = sa.session_id
+          WHERE s.user_id = $2 AND sa.question_version_id = q.active_version_id
+        )`;
+      if (categoryFilter) {
+        params.push(categoryFilter);
+        whereClause += ` AND q.category = $4`;
+      }
+
+      const qRows = await db.query<SessionQuestionRow>(
+        `SELECT
+           q.id AS question_id,
+           qv.id AS question_version_id,
+           q.category,
+           q.difficulty_rating,
+           qv.prompt_tr,
+           qv.prompt_en,
+           qv.options_tr,
+           qv.options_en,
+           q.cognitive_tags,
+           qv.visual_spec
+         FROM questions q
+         JOIN question_versions qv ON qv.id = q.active_version_id
+         ${whereClause}
+         ORDER BY
+           ABS(q.difficulty_rating - $1) ASC,
+           q.created_at ASC
+         LIMIT $3`,
+        params
+      );
+      selectedRows = qRows.rows;
+    }
+
+    // Automatic infinite procedural top-up when unseen questions are exhausted (or preferProcedural=true)
+    const missingCount = Math.max(0, questionCount - selectedRows.length);
+    if (missingCount > 0) {
+      const categories: Array<"logic" | "numeric" | "verbal" | "spatial"> = [
+        "logic",
+        "numeric",
+        "verbal",
+        "spatial",
+      ];
+      const baseSeed = Date.now() ^ (user.currentElo * 31);
+      const synthesized = await db.withTransaction(async (tx) => {
+        const createdRows: SessionQuestionRow[] = [];
+        for (let i = 0; i < missingCount; i++) {
+          const cat = categoryFilter ?? categories[i % categories.length];
+          const eloJitter = ((i % 3) - 1) * 50;
+          const puzzle = generateProceduralPuzzle(cat, user.currentElo + eloJitter, baseSeed + i * 97);
+
+          const qInsert = await tx.query<{ id: string }>(
+            `INSERT INTO questions (category, difficulty_rating, status, source, cognitive_tags, created_by)
+             VALUES ($1, $2, 'published', 'procedural_engine', $3::jsonb, $4)
+             RETURNING id`,
+            [cat, puzzle.difficultyRating, JSON.stringify(puzzle.cognitiveTags), user.id]
+          );
+          const questionId = qInsert.rows[0].id;
+
+          const qvInsert = await tx.query<{ id: string }>(
+            `INSERT INTO question_versions
+               (question_id, version_num, prompt_tr, prompt_en, options_tr, options_en, correct_option_index, explanation_tr, explanation_en, visual_spec)
+             VALUES ($1, 1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8, $9::jsonb)
+             RETURNING id`,
+            [
+              questionId,
+              puzzle.prompt.tr,
+              puzzle.prompt.en,
+              JSON.stringify(puzzle.options.map((o) => o.tr)),
+              JSON.stringify(puzzle.options.map((o) => o.en)),
+              puzzle.correctOptionIndex,
+              puzzle.explanation.tr,
+              puzzle.explanation.en,
+              JSON.stringify(puzzle.visualSpec),
+            ]
+          );
+          const questionVersionId = qvInsert.rows[0].id;
+
+          await tx.query("UPDATE questions SET active_version_id = $1 WHERE id = $2", [
+            questionVersionId,
+            questionId,
+          ]);
+
+          createdRows.push({
+            question_id: questionId,
+            question_version_id: questionVersionId,
+            category: cat,
+            difficulty_rating: puzzle.difficultyRating,
+            prompt_tr: puzzle.prompt.tr,
+            prompt_en: puzzle.prompt.en,
+            options_tr: [
+              puzzle.options[0].tr,
+              puzzle.options[1].tr,
+              puzzle.options[2].tr,
+              puzzle.options[3].tr,
+            ],
+            options_en: [
+              puzzle.options[0].en,
+              puzzle.options[1].en,
+              puzzle.options[2].en,
+              puzzle.options[3].en,
+            ],
+            cognitive_tags: puzzle.cognitiveTags,
+            visual_spec: puzzle.visualSpec,
+          });
+        }
+        return createdRows;
+      });
+      selectedRows = [...selectedRows, ...synthesized];
+    }
+
+    if (selectedRows.length === 0) {
       res.status(404).json({ error: "No published questions available for this filter" });
       return;
     }
 
-    const versionIds = qRows.rows.map((r) => r.question_version_id);
-    const durationSec = qRows.rows.length * 45;
+    const versionIds = selectedRows.map((r) => r.question_version_id);
+    const durationSec = selectedRows.length * 45;
     const expiresAt = new Date(Date.now() + durationSec * 1000);
 
     const created = await db.query<{ id: string; started_at: string; expires_at: string }>(
@@ -108,13 +194,13 @@ sessionsRouter.post("/start", authMiddleware, async (req, res, next) => {
       uid: user.firebaseUid,
       status: "active",
       currentIndex: 0,
-      totalQuestions: qRows.rows.length,
+      totalQuestions: selectedRows.length,
       scoreSoFar: 0,
       streak: 0,
       expiresAt: new Date(session.expires_at).toISOString(),
     });
 
-    const sanitizedQuestions: PublicQuestionPayload[] = qRows.rows.map((r) => ({
+    const sanitizedQuestions: PublicQuestionPayload[] = selectedRows.map((r) => ({
       questionId: r.question_id,
       questionVersionId: r.question_version_id,
       category: r.category,

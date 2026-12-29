@@ -130,6 +130,7 @@ export interface OrderingSlotsSpec {
 export interface FunctionMachineSpec {
   type: "function_machine";
   ruleKind: "pow2_minus_1" | "quadratic_inc" | "affine";
+  params?: { a?: number; b?: number; c?: number };
   seedInputs: number[];
   targetInput: number;
   hypotheses: Array<{
@@ -139,6 +140,17 @@ export interface FunctionMachineSpec {
     labelEn: string;
     isCorrect: boolean;
   }>;
+}
+
+export interface ProceduralPuzzleOutput {
+  category: CognitiveCategory;
+  difficultyRating: number;
+  prompt: LocalizedText;
+  options: [LocalizedText, LocalizedText, LocalizedText, LocalizedText];
+  correctOptionIndex: number;
+  explanation: LocalizedText;
+  cognitiveTags: string[];
+  visualSpec: Record<string, unknown>;
 }
 
 export interface AnalogyBridgePair {

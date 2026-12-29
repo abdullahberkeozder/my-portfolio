@@ -39,7 +39,7 @@ test.describe("ZekaLab Critical E2E Journey & Visual Capture", () => {
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "ordering-lab-light.png") });
 
-    // 1c. Function Machine hypothesis test
+    // 1c. Function Machine hypothesis test + Live Procedural Shuffle button
     await page.getByRole("tab", { name: "Function" }).click();
     await expect(page.getByText("FUNCTION MACHINE", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: /n=4/i }).click();
@@ -47,6 +47,11 @@ test.describe("ZekaLab Critical E2E Journey & Visual Capture", () => {
     await expect(page.getByText(/Eşleşti!|Match!/i)).toBeVisible();
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "function-machine-light.png") });
+
+    // Click live procedural Shuffle button and verify the board updates without errors
+    await page.getByRole("button", { name: /Yeni örnek üret|Generate new example/i }).click();
+    await page.waitForTimeout(300);
+    await expect(page.getByText("FUNCTION MACHINE", { exact: true })).toBeVisible();
 
     // 1d. Analogy Bridge matching
     await page.getByRole("tab", { name: "Analogy" }).click();
@@ -164,12 +169,27 @@ test.describe("ZekaLab Critical E2E Journey & Visual Capture", () => {
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "command-palette-dark.png") });
 
-    // Filter Leaderboard & execute with Enter
+    // Filter Leaderboard & wait deterministically for the option before pressing Enter
     await palette.getByRole("combobox").fill("Liderlik");
+    await expect(palette.getByRole("option", { name: /Liderlik Tablosu/i })).toBeVisible();
     await page.keyboard.press("Enter");
 
     await expect(palette).toBeHidden();
     await expect(page.getByRole("table")).toBeVisible();
+  });
+
+  test("Infinite Procedural toggle launches all-procedural anti-spoiler session", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByText("ZekaLab").first()).toBeVisible();
+
+    const procSwitch = page.getByRole("switch", { name: /Sonsuz Prosedürel|Infinite Procedural/i });
+    await expect(procSwitch).toHaveAttribute("aria-checked", "false");
+    await procSwitch.click();
+    await expect(procSwitch).toHaveAttribute("aria-checked", "true");
+
+    await page.getByRole("button", { name: /Adaptif Oturumu Başlat|Start Adaptive Session/i }).click();
+    await expect(page.getByText("1 / 5")).toBeVisible();
+    await expect(page.getByText(/Prosedürel|Procedural/i).first()).toBeVisible();
   });
 
   test("complete 3-question Logic drill and capture Session Review Adaptive Difficulty Curve", async ({

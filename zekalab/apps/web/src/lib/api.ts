@@ -39,7 +39,15 @@ export const api = {
   getLeaderboard: (role: UserRole) =>
     apiFetch<{ period: string; entries: LeaderboardEntry[] }>("/api/public/leaderboard", role),
 
-  startSession: (role: UserRole, payload: { mode?: string; categoryFilter?: CognitiveCategory; questionCount?: number }) =>
+  startSession: (
+    role: UserRole,
+    payload: {
+      mode?: string;
+      categoryFilter?: CognitiveCategory;
+      questionCount?: number;
+      preferProcedural?: boolean;
+    }
+  ) =>
     apiFetch<{
       sessionId: string;
       mode: string;
@@ -101,6 +109,16 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ questionVersionId, locale }),
     }),
+
+  getProceduralPreview: (category: CognitiveCategory, seed: number, elo = 1320) =>
+    apiFetch<{
+      category: CognitiveCategory;
+      difficultyRating: number;
+      visualSpec: Record<string, unknown>;
+    }>(
+      `/api/analytics/procedural-preview?category=${encodeURIComponent(category)}&seed=${encodeURIComponent(String(seed))}&elo=${encodeURIComponent(String(elo))}`,
+      "player"
+    ),
 
   getMyAnalytics: (role: UserRole) =>
     apiFetch<{

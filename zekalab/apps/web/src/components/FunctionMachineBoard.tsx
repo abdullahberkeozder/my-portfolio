@@ -9,10 +9,22 @@ interface FunctionMachineBoardProps {
   compact?: boolean;
 }
 
-function evalRule(ruleKind: FunctionMachineSpec["ruleKind"], n: number): number {
-  if (ruleKind === "pow2_minus_1") return Math.pow(2, n + 1) - 1;
-  if (ruleKind === "quadratic_inc") return n * n + n + 2;
-  return 3 * n + 2;
+function evalRule(spec: FunctionMachineSpec, n: number): number {
+  const { ruleKind, params } = spec;
+  if (ruleKind === "pow2_minus_1") {
+    const a = params?.a ?? 2;
+    const b = params?.b ?? -1;
+    return a * Math.pow(2, n) + b;
+  }
+  if (ruleKind === "quadratic_inc") {
+    const a = params?.a ?? 1;
+    const b = params?.b ?? 1;
+    const c = params?.c ?? 2;
+    return a * n * n + b * n + c;
+  }
+  const a = params?.a ?? 3;
+  const b = params?.b ?? 2;
+  return a * n + b;
 }
 
 export const FunctionMachineBoard: React.FC<FunctionMachineBoardProps> = ({
@@ -25,8 +37,8 @@ export const FunctionMachineBoard: React.FC<FunctionMachineBoardProps> = ({
 
   const ioRows = useMemo(() => {
     return spec.seedInputs.map((n, idx) => {
-      const output = evalRule(spec.ruleKind, n);
-      const prev = idx > 0 ? evalRule(spec.ruleKind, spec.seedInputs[idx - 1]) : null;
+      const output = evalRule(spec, n);
+      const prev = idx > 0 ? evalRule(spec, spec.seedInputs[idx - 1]) : null;
       return { n, output, diff: prev !== null ? output - prev : null };
     });
   }, [spec]);
@@ -168,8 +180,8 @@ export const FunctionMachineBoard: React.FC<FunctionMachineBoardProps> = ({
           >
             {testedHypothesis.isCorrect
               ? locale === "tr"
-                ? `Eşleşti! ${testedHypothesis.labelTr} (${testedHypothesis.formula}) → n=${spec.targetInput} için ${evalRule(spec.ruleKind, spec.targetInput)}`
-                : `Match! ${testedHypothesis.labelEn} (${testedHypothesis.formula}) → f(${spec.targetInput}) = ${evalRule(spec.ruleKind, spec.targetInput)}`
+                ? `Eşleşti! ${testedHypothesis.labelTr} (${testedHypothesis.formula}) → n=${spec.targetInput} için ${evalRule(spec, spec.targetInput)}`
+                : `Match! ${testedHypothesis.labelEn} (${testedHypothesis.formula}) → f(${spec.targetInput}) = ${evalRule(spec, spec.targetInput)}`
               : locale === "tr"
                 ? `Uymuyor: ${testedHypothesis.labelTr} tüm çıkışları üretmiyor.`
                 : `Mismatch: ${testedHypothesis.labelEn} does not fit all outputs.`}
