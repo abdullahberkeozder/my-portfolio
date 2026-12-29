@@ -125,9 +125,14 @@ flowchart LR
   * `live_sessions/{sessionId}` → `allow read: if request.auth != null && request.auth.uid == resource.data.uid; allow write: if false;`
   * Everything else → **deny-by-default**.
 
-### Adaptive Psychometrics & Procedural Puzzles
+### Adaptive Psychometrics & Infinite Procedural 4-Domain Engine
 * **Glicko-2 / IRT 3PL Rating Engine ([`rating.ts`](./apps/api/src/services/rating.ts)):** Adjusts expected solve probability with a 4-option guessing floor ($c = 0.25$), scales dynamic $K$-factor by Rating Deviation ($RD$), applies hint credit penalties (`-25%` Elo / `-30%` points), and decays $RD$ smoothly as evidence accumulates (floor `65`).
-* **Procedural 3×3 Raven's Matrices ([`ravenGenerator.ts`](./apps/api/src/services/ravenGenerator.ts)):** Seeded TypeScript generator implementing progression (`rotate_90_cw_and_inc_dots`) and `distribution_of_3` rules rendered as crisp bilingual SVG matrices.
+* **Infinite Procedural Engine ([`proceduralEngine.ts`](./apps/api/src/services/proceduralEngine.ts)):** Synthesizes fresh, anti-spoiler, Elo-calibrated puzzles on demand (`preferProcedural: true` or automatic top-up when unseen curated questions run out):
+  * **Logic (`ordering_slots`):** Scrambled 4-token constraint puzzles formally proven to have **exactly 1 valid solution (`1/24`)** via `solveOrderingConstraints`.
+  * **Numeric (`function_machine`):** Parametric rules tuned by Elo (`affine`, `quadratic_inc`, `pow2_minus_1`) with exact `f(6)` verification and plausible distractors.
+  * **Verbal (`analogy_bridge`):** 6 bilingual semantic relation families (5 pairs each) generating unambiguous analogies and 4-pair matching bridges.
+  * **Spatial (`raven_3x3`):** Upgraded [`ravenGenerator.ts`](./apps/api/src/services/ravenGenerator.ts) with 3 transformation rules (`rotate_90_cw_and_inc_dots`, `distribution_of_3`, `rotate_90_ccw_and_dec_dots`), deterministic option shuffling, and dynamic TR/EN explanations.
+* **Verified by Stress Test:** [`procedural.test.ts`](./apps/api/src/procedural.test.ts) validates **200 procedural puzzles** (50 seeds × 4 domains across Elo `1100–1580`) on every run.
 
 ---
 
