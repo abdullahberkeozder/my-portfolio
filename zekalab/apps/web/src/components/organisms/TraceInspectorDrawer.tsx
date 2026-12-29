@@ -3,6 +3,7 @@ import { Drawer, Tab, Tabs } from "@mui/material";
 import { Check, Copy, ShieldCheck, X } from "lucide-react";
 import type {
   AgentTraceStep,
+  CheckpointStatus,
   DecisionSource,
   DraftAttemptRecord,
   Locale,
@@ -26,6 +27,8 @@ export interface TraceInspectorSubject {
   n8nDispatchedAt?: string | null;
   n8nLastError?: string | null;
   decisionSource?: DecisionSource | null;
+  checkpointThreadId?: string | null;
+  checkpointStatus?: CheckpointStatus | null;
 }
 
 export interface TraceInspectorDrawerProps {
@@ -130,6 +133,8 @@ export const TraceInspectorDrawer: React.FC<TraceInspectorDrawerProps> = ({
     subject?.blindPayloadHash ?? selectedAttempt?.verification.blindPayloadSha256 ?? null;
 
   const metadataRows: Array<{ key: string; value: string }> = [
+    { key: "checkpoint_thread_id", value: subject?.checkpointThreadId ?? "—" },
+    { key: "checkpoint_status", value: subject?.checkpointStatus ?? "—" },
     { key: "n8n_status", value: subject?.n8nStatus ?? "—" },
     { key: "decision_source", value: subject?.decisionSource ?? "—" },
     { key: "n8n_execution_id", value: subject?.n8nExecutionId ?? "—" },

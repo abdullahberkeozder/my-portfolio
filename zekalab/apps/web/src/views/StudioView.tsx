@@ -49,6 +49,8 @@ function fromGenerateResult(res: GeneratePuzzleResult): TraceInspectorSubject {
     n8nDispatchedAt: res.n8nRouting?.dispatchedAt ?? null,
     n8nLastError: res.n8nRouting?.lastError ?? null,
     decisionSource: null,
+    checkpointThreadId: res.checkpoint?.threadId ?? res.workflowRunId,
+    checkpointStatus: res.checkpoint?.status ?? null,
   };
 }
 
@@ -65,6 +67,8 @@ function fromReviewItem(item: ReviewQueueItem): TraceInspectorSubject {
     n8nDispatchedAt: item.n8n_dispatched_at ?? null,
     n8nLastError: item.n8n_last_error ?? null,
     decisionSource: item.decision_source ?? null,
+    checkpointThreadId: item.checkpoint_thread_id ?? null,
+    checkpointStatus: item.checkpoint_status ?? null,
   };
 }
 
@@ -81,6 +85,8 @@ function fromAgentRun(run: AgentRunRecord): TraceInspectorSubject {
     n8nDispatchedAt: run.n8n_dispatched_at ?? null,
     n8nLastError: run.n8n_last_error ?? null,
     decisionSource: run.decision_source ?? null,
+    checkpointThreadId: run.checkpoint_thread_id ?? null,
+    checkpointStatus: run.checkpoint_status ?? null,
   };
 }
 

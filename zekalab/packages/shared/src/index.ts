@@ -78,9 +78,10 @@ export interface AgentTraceStep {
     | "generatorNode"
     | "blindSolverNode"
     | "judgeNode"
-    | "verifierNode"
     | "calibratorNode"
     | "n8nRouterNode"
+    | "hitlGateNode"
+    | "verifierNode"
     | "rejectNode";
   status: "passed" | "retry" | "failed";
   latencyMs: number;
@@ -203,6 +204,18 @@ export interface DraftRepairDiffItem {
   after: string;
 }
 
+export interface FormalVerificationProof {
+  domain: CognitiveCategory;
+  specType: "ordering_slots" | "function_machine" | "analogy_bridge" | "raven_3x3";
+  verified: boolean;
+  badgeLabel: string;
+  invariant: string;
+  solutionSpaceSize: number;
+  validSolutionCount: number;
+}
+
+export type CheckpointStatus = "none" | "interrupted" | "resumed" | "completed";
+
 export interface BlindVerificationArtifact {
   blindInput: BlindPuzzlePayload;
   redactedFields: ["canonicalAnswerIndex", "explanationTr", "explanationEn"];
@@ -214,6 +227,7 @@ export interface BlindVerificationArtifact {
   confidencePct: number;
   judgeMatchedKey: boolean;
   critique: string | null;
+  formalProof?: FormalVerificationProof | null;
 }
 
 export interface DraftAttemptRecord {

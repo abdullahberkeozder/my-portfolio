@@ -64,7 +64,20 @@ export const RedactedContractBox: React.FC<{
           mono
           label={artifact.judgeMatchedKey ? "JUDGE: KEY MATCHED" : "JUDGE: RETRY TRIGGERED"}
         />
+        {artifact.formalProof && (
+          <StatusChip
+            tone={artifact.formalProof.verified ? "indigo" : "amber"}
+            mono
+            label={artifact.formalProof.badgeLabel}
+          />
+        )}
       </div>
+
+      {artifact.formalProof && (
+        <div className="font-mono text-[10px] text-[var(--text-muted)]">
+          invariant: <span className="text-[var(--text-secondary)]">{artifact.formalProof.invariant}</span>
+        </div>
+      )}
 
       <p className="font-mono text-[11px] leading-relaxed text-[var(--text-secondary)]">
         {artifact.reasoning}

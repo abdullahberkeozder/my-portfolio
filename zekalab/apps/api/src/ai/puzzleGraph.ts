@@ -12,12 +12,19 @@ import {
   type CognitiveCategory,
   type DraftAttemptRecord,
   type DraftRepairDiffItem,
+  type FormalVerificationProof,
   type FunctionMachineSpec,
   type GeneratedPuzzle,
   type OrderingSlotsSpec,
   type ProceduralPuzzleOutput,
 } from "@zekalab/shared";
 import { env } from "../config/env.js";
+import {
+  verifyAnalogyBridgeFormal,
+  verifyFunctionMachineFormal,
+  verifyOrderingSlotsFormal,
+  verifyRavenMatrixFormal,
+} from "../services/neuroSymbolicSolvers.js";
 import { solveOrderingConstraints } from "../services/orderingSolver.js";
 import { generateProceduralPuzzle } from "../services/proceduralEngine.js";
 import type { RavenCell } from "../services/ravenGenerator.js";
@@ -49,6 +56,7 @@ export interface BlindSolverOutput {
   reasoning: string;
   ambiguityFound: boolean;
   confidencePct: number;
+  formalProof?: FormalVerificationProof | null;
 }
 
 /**
@@ -342,124 +350,15 @@ export async function runBlindSolver(
   const spec = blindPayload.visualSpec;
 
   if (spec && spec.type === "ordering_slots") {
-    const orderingSpec = spec as unknown as OrderingSlotsSpec;
-    const totalPerms = orderingSpec.tokens.reduce((acc, _, i) => acc * (i + 1), 1);
-    const solutions = solveOrderingConstraints(orderingSpec);
-    if (solutions.length !== 1) {
-      return {
-        solvedIndexTr: -1,
-        solvedIndexEn: -1,
-        reasoning: `Formal solver found ${solutions.length}/${totalPerms} valid permutations (must be exactly 1). Add or tighten constraints.`,
-        ambiguityFound: true,
-        confidencePct: 40,
-      };
-    }
-
-    const trSlotMatch = blindPayload.stemTr.match(/(\d)\.\s*sırada\s+hangisi/i)
-      ?? [...blindPayload.stemTr.matchAll(/(\d)\.\s*sırada/gi)].pop();
-    const enSlotMatch = blindPayload.stemEn.match(/which\s+one\s+is\s+in\s+position\s*(\d)/i)
-      ?? blindPayload.stemEn.match(/position\s*(\d)\s*\?/i)
-      ?? blindPayload.stemEn.match(/(\d)(?:st|nd|rd|th)\s*place\s*\?/i);
-    const slotTr = trSlotMatch ? Number(trSlotMatch[1]) : -1;
-    const slotEn = enSlotMatch ? Number(enSlotMatch[1] ?? enSlotMatch[2]) : -1;
-
-    if (slotTr < 1 || slotTr > orderingSpec.tokens.length || slotTr !== slotEn) {
-      return {
-        solvedIndexTr: -1,
-        solvedIndexEn: -1,
-        reasoning: `Blind solver could not confirm matching target slot in TR (${slotTr}) and EN (${slotEn}).`,
-        ambiguityFound: true,
-        confidencePct: 45,
-      };
-    }
-
-    const answerToken = solutions[0][slotTr - 1];
-    const solvedIndexTr = blindPayload.optionsTr.findIndex((o) => o.trim() === answerToken);
-    const solvedIndexEn = blindPayload.optionsEn.findIndex((o) => o.trim() === answerToken);
-    const proof = solutions[0].join(" → ");
-    const valid = solvedIndexTr >= 0 && solvedIndexTr === solvedIndexEn && !hasDuplicateOptions(blindPayload.optionsTr);
-
-    return {
-      solvedIndexTr,
-      solvedIndexEn,
-      reasoning: valid
-        ? `Neuro-Symbolic solver proved unique solution (1/${totalPerms}): ${proof}. Blind lookup resolved slot ${slotTr} = "${answerToken}" (option index ${solvedIndexEn}).`
-        : `Neuro-Symbolic unique order ${proof} found "${answerToken}", but option parity failed (TR=${solvedIndexTr}, EN=${solvedIndexEn}).`,
-      ambiguityFound: !valid,
-      confidencePct: valid ? 100 : 35,
-    };
+    return verifyOrderingSlotsFormal(blindPayload, spec as unknown as OrderingSlotsSpec);
   }
 
   if (spec && spec.type === "function_machine") {
-    if (hasDuplicateOptions(blindPayload.optionsTr) || hasDuplicateOptions(blindPayload.optionsEn)) {
-      return {
-        solvedIndexTr: -1,
-        solvedIndexEn: -1,
-        reasoning: "Ambiguity detected: duplicate numeric option values in Function Machine choices.",
-        ambiguityFound: true,
-        confidencePct: 45,
-      };
-    }
-    const fm = spec as unknown as FunctionMachineSpec;
-    const a = fm.params?.a ?? 1;
-    const b = fm.params?.b ?? 0;
-    const c = fm.params?.c ?? 0;
-    const n = fm.targetInput;
-    const computed =
-      fm.ruleKind === "affine"
-        ? a * n + b
-        : fm.ruleKind === "quadratic_inc"
-          ? a * n * n + b * n + c
-          : a * Math.pow(2, n) + b;
-    const targetStr = String(computed);
-    const solvedIndexTr = blindPayload.optionsTr.findIndex((o) => o.trim() === targetStr);
-    const solvedIndexEn = blindPayload.optionsEn.findIndex((o) => o.trim() === targetStr);
-    const ok = solvedIndexTr >= 0 && solvedIndexTr === solvedIndexEn;
-    return {
-      solvedIndexTr,
-      solvedIndexEn,
-      reasoning: ok
-        ? `Blind numeric solver evaluated ${fm.ruleKind} at n=${n} → ${targetStr} (option index ${solvedIndexEn}). TR/EN parity confirmed.`
-        : `Blind numeric solver derived ${targetStr}, but option lookup failed (TR=${solvedIndexTr}, EN=${solvedIndexEn}).`,
-      ambiguityFound: !ok,
-      confidencePct: ok ? 97 : 38,
-    };
+    return verifyFunctionMachineFormal(blindPayload, spec as unknown as FunctionMachineSpec);
   }
 
   if (spec && spec.type === "analogy_bridge") {
-    if (hasDuplicateOptions(blindPayload.optionsTr) || hasDuplicateOptions(blindPayload.optionsEn)) {
-      return {
-        solvedIndexTr: -1,
-        solvedIndexEn: -1,
-        reasoning: "Ambiguity detected: duplicate analogy pair found among choices.",
-        ambiguityFound: true,
-        confidencePct: 44,
-      };
-    }
-    const ab = spec as unknown as AnalogyBridgeSpec;
-    const pairStringsTr = new Set(
-      ab.pairs.map((p) => `${p.leftTr.toLocaleUpperCase("tr-TR")} : ${p.rightTr.toLocaleUpperCase("tr-TR")}`)
-    );
-    const pairStringsEn = new Set(
-      ab.pairs.map((p) => `${p.leftEn.toLocaleUpperCase("en-US")} : ${p.rightEn.toLocaleUpperCase("en-US")}`)
-    );
-    const matchingTr = blindPayload.optionsTr
-      .map((opt, idx) => (pairStringsTr.has(opt.trim().toLocaleUpperCase("tr-TR")) ? idx : -1))
-      .filter((i) => i >= 0);
-    const matchingEn = blindPayload.optionsEn
-      .map((opt, idx) => (pairStringsEn.has(opt.trim().toLocaleUpperCase("en-US")) ? idx : -1))
-      .filter((i) => i >= 0);
-
-    const ok = matchingTr.length === 1 && matchingEn.length === 1 && matchingTr[0] === matchingEn[0];
-    return {
-      solvedIndexTr: ok ? matchingTr[0] : -1,
-      solvedIndexEn: ok ? matchingEn[0] : -1,
-      reasoning: ok
-        ? `Blind semantic solver verified unique "${ab.relationEn}" bridge match at option index ${matchingEn[0]}. TR/EN parity confirmed.`
-        : `Blind semantic solver found ambiguous matches (TR=[${matchingTr.join(",")}], EN=[${matchingEn.join(",")}]).`,
-      ambiguityFound: !ok,
-      confidencePct: ok ? 95 : 40,
-    };
+    return verifyAnalogyBridgeFormal(blindPayload, spec as unknown as AnalogyBridgeSpec);
   }
 
   if (spec && spec.type === "raven_3x3") {
@@ -468,7 +367,7 @@ export async function runBlindSolver(
       rule: string;
       rows: Array<[RavenCell, RavenCell, RavenCell | null]>;
     };
-    return solveRavenBlind(ravenSpec.rows, ravenSpec.rule, blindPayload.optionsTr, blindPayload.optionsEn);
+    return verifyRavenMatrixFormal(blindPayload, ravenSpec.rows, ravenSpec.rule);
   }
 
   // Fallback for unconstrained custom drafts
@@ -750,6 +649,7 @@ async function judgeNode(state: GraphState): Promise<Partial<GraphState>> {
     confidencePct: blindOutput.confidencePct,
     judgeMatchedKey,
     critique,
+    formalProof: blindOutput.formalProof ?? null,
   };
 
   const attemptRecord: DraftAttemptRecord = {

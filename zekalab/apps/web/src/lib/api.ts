@@ -1,6 +1,7 @@
 import type {
   AgentTraceStep,
   CategoryAnalytics,
+  CheckpointStatus,
   CognitiveCategory,
   DailyActivityDay,
   DailyQuest,
@@ -75,6 +76,8 @@ export interface ReviewQueueItem {
   n8n_dispatched_at?: string | null;
   n8n_last_error?: string | null;
   decision_source?: DecisionSource | null;
+  checkpoint_thread_id?: string | null;
+  checkpoint_status?: CheckpointStatus | null;
   visual_spec?: Record<string, unknown> | null;
 }
 
@@ -97,6 +100,8 @@ export interface AgentRunRecord {
   n8n_dispatched_at?: string | null;
   n8n_last_error?: string | null;
   decision_source?: DecisionSource | null;
+  checkpoint_thread_id?: string | null;
+  checkpoint_status?: CheckpointStatus | null;
 }
 
 export interface GeneratePuzzleResponse {
@@ -111,6 +116,7 @@ export interface GeneratePuzzleResponse {
   blindPayloadHash?: string;
   draftAttempts?: DraftAttemptRecord[];
   n8nRouting?: N8nRoutingInfo;
+  checkpoint?: { threadId: string; checkpointId: string | null; status: CheckpointStatus } | null;
   interruptEnvelope?: HumanInterruptEnvelope | null;
   traceSteps: AgentTraceStep[];
 }
@@ -315,6 +321,17 @@ export const api = {
       summary: { totalRuns: number; validRuns: number; validityRatePct: number; selfHealedCount: number };
       runs: AgentRunRecord[];
     }>("/api/agent/runs", role),
+
+  getAgentThread: (role: UserRole, threadId: string) =>
+    apiFetch<{
+      threadId: string;
+      checkpointId: string | null;
+      status: CheckpointStatus;
+      next: string[];
+      interrupts: unknown[];
+      checkpointCount: number;
+      values: Record<string, unknown>;
+    }>(`/api/agent/threads/${encodeURIComponent(threadId)}`, role),
 
   retryN8nDispatch: (role: UserRole, questionId: string) =>
     apiFetch<{ ok: boolean; questionId: string; n8nRouting: N8nRoutingInfo }>(

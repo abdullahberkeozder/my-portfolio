@@ -14,6 +14,7 @@ import { authMiddleware, requireRole } from "../middleware/auth.js";
 
 const UuidSchema = z.string().uuid();
 import { runPuzzleGenerationGraph } from "../ai/puzzleGraph.js";
+import { inspectHitlThread, pauseHitlThread, resumeHitlThread } from "../ai/hitlCheckpointGraph.js";
 import { generateSocraticHint } from "../ai/socraticHint.js";
 import { dispatchVerifiedDraftToN8n, verifyN8nSignature } from "../services/n8nDispatcher.js";
 import { createRateLimiter } from "../middleware/rateLimit.js";
@@ -157,6 +158,11 @@ async function executeAndPersistGeneration(params: {
     lastError: null,
   };
   let interruptEnvelope = null;
+  let checkpoint: { threadId: string; checkpointId: string | null; status: "none" | "interrupted" } = {
+    threadId: workflowRunId,
+    checkpointId: null,
+    status: "none",
+  };
 
   if (createdQuestionId && graphResult.finalQuestion) {
     const fq = graphResult.finalQuestion;
@@ -184,6 +190,20 @@ async function executeAndPersistGeneration(params: {
       signature: dispatch.signature,
     };
     interruptEnvelope = dispatch.interruptEnvelope;
+    if (interruptEnvelope) {
+      const paused = await pauseHitlThread({
+        threadId: workflowRunId,
+        questionId: createdQuestionId,
+        workflowRunId,
+        blindPayloadHash: graphResult.blindPayloadHash,
+        interruptEnvelope,
+      });
+      checkpoint = {
+        threadId: paused.threadId,
+        checkpointId: paused.checkpointId,
+        status: "interrupted",
+      };
+    }
     const n8nStep: AgentTraceStep = {
       node: "n8nRouterNode",
       status: dispatch.n8nStatus === "webhook_failed" ? "failed" : "passed",
@@ -202,8 +222,8 @@ async function executeAndPersistGeneration(params: {
 
   await db.query(
     `INSERT INTO agent_generation_logs
-       (question_id, workflow_run_id, category, target_difficulty, model_name, retry_count, is_valid, quality_score, latency_ms, verifier_reasoning, trace_steps, status, draft_attempts, blind_payload_hash, n8n_status, n8n_execution_id, n8n_resume_url, n8n_dispatched_at, n8n_last_error)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13::jsonb, $14, $15, $16, $17, $18, $19)`,
+       (question_id, workflow_run_id, category, target_difficulty, model_name, retry_count, is_valid, quality_score, latency_ms, verifier_reasoning, trace_steps, status, draft_attempts, blind_payload_hash, n8n_status, n8n_execution_id, n8n_resume_url, n8n_dispatched_at, n8n_last_error, checkpoint_thread_id, checkpoint_status)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13::jsonb, $14, $15, $16, $17, $18, $19, $20, $21)`,
     [
       createdQuestionId,
       workflowRunId,
@@ -224,6 +244,8 @@ async function executeAndPersistGeneration(params: {
       n8nRouting.resumeUrl,
       n8nRouting.dispatchedAt,
       n8nRouting.lastError,
+      createdQuestionId ? checkpoint.threadId : null,
+      checkpoint.status,
     ]
   );
 
@@ -240,6 +262,7 @@ async function executeAndPersistGeneration(params: {
     draftAttempts: graphResult.draftAttempts ?? [],
     n8nRouting,
     interruptEnvelope,
+    checkpoint: createdQuestionId ? checkpoint : null,
     traceSteps,
     finalQuestion: graphResult.finalQuestion,
   };
@@ -388,6 +411,8 @@ agentRouter.get("/runs", authMiddleware, requireRole("editor", "admin"), async (
       n8n_resume_url: string | null;
       n8n_dispatched_at: string | null;
       n8n_last_error: string | null;
+      checkpoint_thread_id: string | null;
+      checkpoint_status: string | null;
       decision_source: string | null;
       status: string;
       created_at: string;
@@ -406,6 +431,20 @@ agentRouter.get("/runs", authMiddleware, requireRole("editor", "admin"), async (
       },
       runs: rows.rows,
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+agentRouter.get("/threads/:threadId", authMiddleware, requireRole("editor", "admin"), async (req, res, next) => {
+  try {
+    const threadId = String(req.params.threadId).trim();
+    const state = await inspectHitlThread(threadId);
+    if (!state) {
+      res.status(404).json({ error: "Checkpoint thread not found" });
+      return;
+    }
+    res.json(state);
   } catch (err) {
     next(err);
   }
@@ -445,6 +484,8 @@ agentRouter.get("/review-queue", authMiddleware, requireRole("editor", "admin"),
          agl.n8n_resume_url,
          agl.n8n_dispatched_at,
          agl.n8n_last_error,
+         agl.checkpoint_thread_id,
+         agl.checkpoint_status,
          agl.decision_source,
          q.created_at
        FROM questions q
@@ -678,7 +719,7 @@ async function applyAtomicQuestionDecision(params: {
         : "rejected_studio";
   const logStatus = params.targetStatus === "published" ? "published" : "rejected";
 
-  return db.withTransaction(async (tx) => {
+  const result = await db.withTransaction(async (tx) => {
     const cas = await tx.query<{ id: string; status: string }>(
       "UPDATE questions SET status = $2, updated_at = NOW() WHERE id = $1 AND status = 'pending_review' RETURNING id, status",
       [params.questionId, params.targetStatus]
@@ -694,6 +735,16 @@ async function applyAtomicQuestionDecision(params: {
          WHERE question_id = $5`,
         [logStatus, n8nTerminalStatus, params.source, params.n8nExecutionId ?? null, params.questionId]
       );
+      const logRes = await tx.query<{
+        checkpoint_thread_id: string | null;
+        checkpoint_status: string | null;
+        trace_steps: unknown[] | null;
+      }>(
+        `SELECT checkpoint_thread_id, checkpoint_status, trace_steps
+         FROM agent_generation_logs
+         WHERE question_id = $1`,
+        [params.questionId]
+      );
       const countRes = await tx.query<{ count: string }>(
         "SELECT COUNT(*)::text AS count FROM questions WHERE status = 'published'"
       );
@@ -703,6 +754,9 @@ async function applyAtomicQuestionDecision(params: {
         n8nStatus: n8nTerminalStatus,
         decisionSource: params.source,
         publishedQuestions: Number(countRes.rows[0]?.count ?? 0),
+        checkpointThreadId: logRes.rows[0]?.checkpoint_thread_id ?? null,
+        checkpointStatus: logRes.rows[0]?.checkpoint_status ?? null,
+        traceSteps: Array.isArray(logRes.rows[0]?.trace_steps) ? logRes.rows[0].trace_steps : [],
       };
     }
 
@@ -736,6 +790,34 @@ async function applyAtomicQuestionDecision(params: {
       decisionSource: row.decision_source,
     };
   });
+
+  if (result.outcome === "applied" && result.checkpointThreadId && result.checkpointStatus === "interrupted") {
+    const resumed = await resumeHitlThread({
+      threadId: result.checkpointThreadId,
+      decision: params.targetStatus === "published" ? "approve" : "reject",
+      source: params.source,
+    });
+    const nextTraceSteps = resumed.traceStep ? [...result.traceSteps, resumed.traceStep] : result.traceSteps;
+    await db.query(
+      `UPDATE agent_generation_logs
+       SET checkpoint_status = 'completed',
+           trace_steps = $2::jsonb
+       WHERE question_id = $1`,
+      [params.questionId, JSON.stringify(nextTraceSteps)]
+    );
+  }
+
+  if (result.outcome === "applied") {
+    return {
+      outcome: result.outcome,
+      status: result.status,
+      n8nStatus: result.n8nStatus,
+      decisionSource: result.decisionSource,
+      publishedQuestions: result.publishedQuestions,
+    };
+  }
+
+  return result;
 }
 
 /**

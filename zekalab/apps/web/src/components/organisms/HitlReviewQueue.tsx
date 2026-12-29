@@ -83,14 +83,27 @@ export const HitlReviewQueue: React.FC<HitlReviewQueueProps> = ({
                     />
                   )}
                   <DiffStat count={diffCount} label={locale === "tr" ? "onarım" : "edits"} />
-                  {item.visual_spec?.type === "ordering_slots" && (
-                    <StatusChip
-                      tone="indigo"
-                      mono
-                      icon={<Sparkles className="h-3 w-3" />}
-                      label="1/24 Formal Verified"
-                    />
-                  )}
+                  {(() => {
+                    const lastProof =
+                      item.draft_attempts && item.draft_attempts.length > 0
+                        ? item.draft_attempts[item.draft_attempts.length - 1]?.verification?.formalProof
+                        : null;
+                    const badge =
+                      lastProof?.verified
+                        ? lastProof.badgeLabel
+                        : item.visual_spec?.type === "ordering_slots"
+                          ? "1/24 Formal Verified"
+                          : null;
+                    if (!badge) return null;
+                    return (
+                      <StatusChip
+                        tone="indigo"
+                        mono
+                        icon={<Sparkles className="h-3 w-3" />}
+                        label={badge}
+                      />
+                    );
+                  })()}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
