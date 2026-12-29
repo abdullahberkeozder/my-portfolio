@@ -8,6 +8,7 @@ export interface StudioWorkspaceTemplateProps {
   pipelinePanel: React.ReactNode;
   reviewQueue: React.ReactNode;
   runsTable: React.ReactNode;
+  calibrationPanel?: React.ReactNode;
   drawer?: React.ReactNode;
   dialog?: React.ReactNode;
 }
@@ -20,6 +21,7 @@ export function StudioWorkspaceTemplate({
   pipelinePanel,
   reviewQueue,
   runsTable,
+  calibrationPanel,
   drawer,
   dialog,
 }: StudioWorkspaceTemplateProps) {
@@ -41,6 +43,8 @@ export function StudioWorkspaceTemplate({
       {reviewQueue}
 
       {runsTable}
+
+      {calibrationPanel}
 
       {drawer}
 

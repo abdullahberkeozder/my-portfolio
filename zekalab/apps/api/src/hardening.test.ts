@@ -168,6 +168,7 @@ describe("ZekaLab Phase 1 Hardening — Raw-Body HMAC, Replay Guard, Rate Limiti
       "003_procedural_source.sql",
       "004_langgraph_n8n_hitl.sql",
       "005_langgraph_checkpoints.sql",
+      "006_item_calibration_history.sql",
     ];
     expect(listMigrationFiles()).toEqual(expected);
 

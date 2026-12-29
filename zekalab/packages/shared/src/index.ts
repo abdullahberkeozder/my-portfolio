@@ -270,3 +270,40 @@ export interface N8nRoutingInfo {
   lastError: string | null;
   signature?: string;
 }
+
+export type CalibrationDriftStatus =
+  | "calibrated"
+  | "too_easy"
+  | "too_hard"
+  | "insufficient_data";
+
+export type CalibrationTriggerSource = "studio_ui" | "n8n_cron" | "api";
+
+export interface QuestionCalibrationItem {
+  questionId: string;
+  category: CognitiveCategory;
+  targetElo: number;
+  attempts: number;
+  solveRatePct: number | null;
+  medianResponseMs: number | null;
+  meanSolverElo: number;
+  recommendedElo: number;
+  recommendedDelta: number;
+  driftStatus: CalibrationDriftStatus;
+  lastCalibratedAt: string | null;
+}
+
+export interface QuestionCalibrationLogEntry {
+  id: string;
+  questionId: string;
+  category: CognitiveCategory;
+  eloBefore: number;
+  eloAfter: number;
+  delta: number;
+  attempts: number;
+  solveRatePct: number;
+  meanSolverElo: number;
+  medianResponseMs: number | null;
+  triggerSource: CalibrationTriggerSource;
+  calibratedAt: string;
+}

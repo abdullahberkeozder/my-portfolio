@@ -1,11 +1,79 @@
-import { Router } from "express";
-import type { CognitiveCategory, DailyActivityDay, DailyQuest } from "@zekalab/shared";
+import crypto from "node:crypto";
+import { Router, type Request, type Response } from "express";
+import { z } from "zod";
+import type {
+  CalibrationTriggerSource,
+  CognitiveCategory,
+  DailyActivityDay,
+  DailyQuest,
+  QuestionCalibrationItem,
+  QuestionCalibrationLogEntry,
+} from "@zekalab/shared";
+import { env } from "../config/env.js";
 import { getDb } from "../db/client.js";
-import { authMiddleware, requireRole } from "../middleware/auth.js";
+import { authMiddleware } from "../middleware/auth.js";
+import { computeEmpiricalItemCalibration } from "../services/itemCalibration.js";
 import { generateProceduralRavenPuzzle } from "../services/ravenGenerator.js";
 import { generateProceduralPuzzle } from "../services/proceduralEngine.js";
 
 export const analyticsRouter = Router();
+
+const CalibrationRunBodySchema = z.object({
+  minAttempts: z.number().int().min(1).max(500).default(5),
+  minDelta: z.number().int().min(1).max(200).default(15),
+  dryRun: z.boolean().default(false),
+});
+
+function hasValidWebhookSecret(req: Request): boolean {
+  const expected = env.N8N_WEBHOOK_SECRET;
+  if (!expected) return false;
+
+  const headerSecret = req.header("x-n8n-secret")?.trim();
+  const authHeader = req.header("authorization");
+  const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : undefined;
+  const candidate = headerSecret || bearerToken;
+  if (!candidate) return false;
+
+  const expectedBuf = Buffer.from(expected, "utf8");
+  const candidateBuf = Buffer.from(candidate, "utf8");
+  if (expectedBuf.length !== candidateBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, candidateBuf);
+}
+
+async function authorizeEditorOrWebhook(
+  req: Request,
+  res: Response
+): Promise<"n8n_cron" | "studio_ui" | null> {
+  if (hasValidWebhookSecret(req)) {
+    return "n8n_cron";
+  }
+
+  const authenticated = await new Promise<boolean>((resolve) => {
+    let settled = false;
+    const done = (ok: boolean) => {
+      if (!settled) {
+        settled = true;
+        resolve(ok);
+      }
+    };
+    res.once("finish", () => done(false));
+    res.once("close", () => done(false));
+    void authMiddleware(req, res, (err?: unknown) => {
+      done(!err);
+    });
+  });
+
+  if (!authenticated || !req.user) {
+    return null;
+  }
+
+  if (req.user.role !== "editor" && req.user.role !== "admin") {
+    res.status(403).json({ error: "Forbidden: insufficient role permissions" });
+    return null;
+  }
+
+  return "studio_ui";
+}
 
 /**
  * GET /api/analytics/me
@@ -230,19 +298,24 @@ analyticsRouter.get("/me", authMiddleware, async (req, res, next) => {
 });
 
 /**
- * GET /api/analytics/calibration (Editor/Admin only)
- * Empirical question difficulty calibration using PERCENTILE_CONT(0.5).
+ * GET /api/analytics/calibration (Editor/Admin or X-N8N-Secret)
+ * Empirical question difficulty calibration using PERCENTILE_CONT(0.5) & IRT 3PL drift.
  */
-analyticsRouter.get("/calibration", authMiddleware, requireRole("editor", "admin"), async (_req, res, next) => {
+analyticsRouter.get("/calibration", async (req, res, next) => {
   try {
+    const triggerSource = await authorizeEditorOrWebhook(req, res);
+    if (!triggerSource) return;
+
     const db = getDb();
     const rows = await db.query<{
       id: string;
-      category: string;
+      category: CognitiveCategory;
       target_elo: number;
       attempts: string;
       solve_rate_pct: string | null;
       median_ms: string | null;
+      mean_solver_elo: string;
+      last_calibrated_at: string | null;
     }>(
       `SELECT
          q.id,
@@ -250,24 +323,271 @@ analyticsRouter.get("/calibration", authMiddleware, requireRole("editor", "admin
          q.difficulty_rating AS target_elo,
          COUNT(sa.id)::text AS attempts,
          ROUND(AVG(CASE WHEN sa.is_correct THEN 100.0 ELSE 0.0 END)::numeric, 1)::text AS solve_rate_pct,
-         ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY sa.response_ms)::numeric, 0)::text AS median_ms
+         ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY sa.response_ms)::numeric, 0)::text AS median_ms,
+         COALESCE(ROUND(AVG(u.current_elo)), 1350)::text AS mean_solver_elo,
+         (
+           SELECT MAX(qcl.calibrated_at)
+           FROM question_calibration_logs qcl
+           WHERE qcl.question_id = q.id
+         ) AS last_calibrated_at
        FROM questions q
        JOIN question_versions qv ON qv.id = q.active_version_id
-       LEFT JOIN session_answers sa ON sa.question_version_id = qv.id
+       LEFT JOIN session_answers sa
+         ON sa.question_version_id = qv.id
+        AND sa.flagged_anomaly = FALSE
+       LEFT JOIN sessions s ON s.id = sa.session_id
+       LEFT JOIN users u ON u.id = s.user_id
        WHERE q.status = 'published'
        GROUP BY q.id, q.category, q.difficulty_rating
        ORDER BY COUNT(sa.id) DESC, q.difficulty_rating DESC`
     );
 
-    res.json({
-      items: rows.rows.map((r) => ({
+    let eligibleCount = 0;
+    let driftedCount = 0;
+    let absDriftSum = 0;
+    let measuredCount = 0;
+
+    const items: QuestionCalibrationItem[] = rows.rows.map((r) => {
+      const attempts = Number(r.attempts);
+      const solveRatePct = r.solve_rate_pct !== null ? Number(r.solve_rate_pct) : null;
+      const medianResponseMs = r.median_ms !== null ? Number(r.median_ms) : null;
+      const meanSolverElo = Number(r.mean_solver_elo);
+      const calibration = computeEmpiricalItemCalibration({
+        currentElo: r.target_elo,
+        attempts,
+        solveRatePct,
+        meanSolverElo,
+      });
+
+      if (calibration.eligible) eligibleCount += 1;
+      if (calibration.driftStatus === "too_easy" || calibration.driftStatus === "too_hard") {
+        driftedCount += 1;
+      }
+      if (calibration.driftStatus !== "insufficient_data") {
+        absDriftSum += Math.abs(calibration.recommendedDelta);
+        measuredCount += 1;
+      }
+
+      return {
         questionId: r.id,
         category: r.category,
         targetElo: r.target_elo,
-        attempts: Number(r.attempts),
-        solveRatePct: r.solve_rate_pct !== null ? Number(r.solve_rate_pct) : null,
-        medianResponseMs: r.median_ms !== null ? Number(r.median_ms) : null,
-      })),
+        attempts,
+        solveRatePct,
+        medianResponseMs,
+        meanSolverElo,
+        recommendedElo: calibration.recommendedElo,
+        recommendedDelta: calibration.recommendedDelta,
+        driftStatus: calibration.driftStatus,
+        lastCalibratedAt: r.last_calibrated_at,
+      };
+    });
+
+    const historyRows = await db.query<{
+      id: string;
+      question_id: string;
+      category: CognitiveCategory;
+      elo_before: number;
+      elo_after: number;
+      delta: number;
+      attempts: number;
+      solve_rate_pct: string;
+      mean_solver_elo: number;
+      median_response_ms: number | null;
+      trigger_source: CalibrationTriggerSource;
+      calibrated_at: string;
+    }>(
+      `SELECT
+         qcl.id,
+         qcl.question_id,
+         q.category,
+         qcl.elo_before,
+         qcl.elo_after,
+         qcl.delta,
+         qcl.attempts,
+         qcl.solve_rate_pct::text,
+         qcl.mean_solver_elo,
+         qcl.median_response_ms,
+         qcl.trigger_source,
+         qcl.calibrated_at
+       FROM question_calibration_logs qcl
+       JOIN questions q ON q.id = qcl.question_id
+       ORDER BY qcl.calibrated_at DESC
+       LIMIT 15`
+    );
+
+    const history: QuestionCalibrationLogEntry[] = historyRows.rows.map((h) => ({
+      id: h.id,
+      questionId: h.question_id,
+      category: h.category,
+      eloBefore: h.elo_before,
+      eloAfter: h.elo_after,
+      delta: h.delta,
+      attempts: h.attempts,
+      solveRatePct: Number(h.solve_rate_pct),
+      meanSolverElo: h.mean_solver_elo,
+      medianResponseMs: h.median_response_ms,
+      triggerSource: h.trigger_source,
+      calibratedAt: h.calibrated_at,
+    }));
+
+    const summary = {
+      totalPublished: items.length,
+      eligibleCount,
+      driftedCount,
+      avgAbsDrift: measuredCount > 0 ? Math.round(absDriftSum / measuredCount) : 0,
+    };
+
+    res.json({ summary, items, history });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /api/analytics/calibration/run (Editor/Admin or X-N8N-Secret)
+ * Closed-loop empirical item Elo calibration run.
+ */
+analyticsRouter.post("/calibration/run", async (req, res, next) => {
+  try {
+    const triggerSource = await authorizeEditorOrWebhook(req, res);
+    if (!triggerSource) return;
+
+    const parsed = CalibrationRunBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid calibration run parameters", issues: parsed.error.issues });
+      return;
+    }
+
+    const { minAttempts, minDelta, dryRun } = parsed.data;
+    const db = getDb();
+    const ranAt = new Date().toISOString();
+
+    const result = await db.withTransaction(async (tx) => {
+      const rows = await tx.query<{
+        id: string;
+        active_version_id: string;
+        category: CognitiveCategory;
+        target_elo: number;
+        attempts: string;
+        solve_rate_pct: string | null;
+        median_ms: string | null;
+        mean_solver_elo: string;
+      }>(
+        `SELECT
+           q.id,
+           q.active_version_id,
+           q.category,
+           q.difficulty_rating AS target_elo,
+           COUNT(sa.id)::text AS attempts,
+           ROUND(AVG(CASE WHEN sa.is_correct THEN 100.0 ELSE 0.0 END)::numeric, 1)::text AS solve_rate_pct,
+           ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY sa.response_ms)::numeric, 0)::text AS median_ms,
+           COALESCE(ROUND(AVG(u.current_elo)), 1350)::text AS mean_solver_elo
+         FROM questions q
+         JOIN question_versions qv ON qv.id = q.active_version_id
+         LEFT JOIN session_answers sa
+           ON sa.question_version_id = qv.id
+          AND sa.flagged_anomaly = FALSE
+         LEFT JOIN sessions s ON s.id = sa.session_id
+         LEFT JOIN users u ON u.id = s.user_id
+         WHERE q.status = 'published'
+         GROUP BY q.id, q.active_version_id, q.category, q.difficulty_rating
+         ORDER BY COUNT(sa.id) DESC, q.difficulty_rating DESC`
+      );
+
+      const updates: Array<{
+        questionId: string;
+        category: CognitiveCategory;
+        eloBefore: number;
+        eloAfter: number;
+        delta: number;
+        attempts: number;
+        solveRatePct: number;
+        meanSolverElo: number;
+        medianResponseMs: number | null;
+      }> = [];
+
+      for (const r of rows.rows) {
+        const attempts = Number(r.attempts);
+        const solveRatePct = r.solve_rate_pct !== null ? Number(r.solve_rate_pct) : null;
+        const medianResponseMs = r.median_ms !== null ? Number(r.median_ms) : null;
+        const meanSolverElo = Number(r.mean_solver_elo);
+
+        const calibration = computeEmpiricalItemCalibration({
+          currentElo: r.target_elo,
+          attempts,
+          solveRatePct,
+          meanSolverElo,
+          minAttempts,
+          minDelta,
+        });
+
+        if (!calibration.eligible || solveRatePct === null) continue;
+
+        if (!dryRun) {
+          await tx.query(
+            `UPDATE questions
+             SET difficulty_rating = $1, updated_at = NOW()
+             WHERE id = $2`,
+            [calibration.recommendedElo, r.id]
+          );
+
+          await tx.query(
+            `INSERT INTO question_calibration_logs (
+               question_id,
+               question_version_id,
+               elo_before,
+               elo_after,
+               delta,
+               attempts,
+               solve_rate_pct,
+               mean_solver_elo,
+               median_response_ms,
+               trigger_source
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+            [
+              r.id,
+              r.active_version_id,
+              r.target_elo,
+              calibration.recommendedElo,
+              calibration.recommendedDelta,
+              attempts,
+              solveRatePct,
+              meanSolverElo,
+              medianResponseMs,
+              triggerSource,
+            ]
+          );
+        }
+
+        updates.push({
+          questionId: r.id,
+          category: r.category,
+          eloBefore: r.target_elo,
+          eloAfter: calibration.recommendedElo,
+          delta: calibration.recommendedDelta,
+          attempts,
+          solveRatePct,
+          meanSolverElo,
+          medianResponseMs,
+        });
+      }
+
+      return {
+        evaluatedCount: rows.rows.length,
+        calibratedCount: updates.length,
+        updates,
+      };
+    });
+
+    res.json({
+      ok: true,
+      dryRun,
+      triggerSource,
+      evaluatedCount: result.evaluatedCount,
+      calibratedCount: result.calibratedCount,
+      updates: result.updates,
+      ranAt,
     });
   } catch (err) {
     next(err);

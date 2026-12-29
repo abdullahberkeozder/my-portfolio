@@ -18,6 +18,7 @@ import { useToast } from "../components/ToastProvider";
 import { TelemetryMetricCell } from "../components/molecules/TelemetryMetricCell";
 import {
   AgentRunsTable,
+  CalibrationAuditPanel,
   DraftEditorDialog,
   GeneratorCommandBar,
   HitlReviewQueue,
@@ -149,6 +150,7 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({
   const [editingItem, setEditingItem] = useState<EditableDraft | null>(null);
   const [savingDraft, setSavingDraft] = useState<boolean>(false);
   const [modalError, setModalError] = useState<string | null>(null);
+  const [runningCalibration, setRunningCalibration] = useState<boolean>(false);
 
   const reviewQuery = useQuery({
     queryKey: ["review-queue", role],
@@ -159,6 +161,12 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({
   const runsQuery = useQuery({
     queryKey: ["agent-runs", role],
     queryFn: () => api.getAgentRuns(role),
+    enabled: canAccess,
+  });
+
+  const calibrationQuery = useQuery({
+    queryKey: ["calibration-audit", role],
+    queryFn: () => api.getCalibrationAudit(role),
     enabled: canAccess,
   });
 
@@ -183,11 +191,50 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({
 
   const queueItems = reviewQuery.data?.items ?? [];
   const runs = runsQuery.data?.runs ?? [];
+  const calibrationItems = calibrationQuery.data?.items ?? [];
+  const calibrationHistory = calibrationQuery.data?.history ?? [];
+  const calibrationSummary = calibrationQuery.data?.summary ?? {
+    totalPublished: 0,
+    eligibleCount: 0,
+    driftedCount: 0,
+    avgAbsDrift: 0,
+  };
   const summary = runsQuery.data?.summary ?? {
     totalRuns: 0,
     validRuns: 0,
     validityRatePct: 0,
     selfHealedCount: 0,
+  };
+
+  const handleRunCalibration = async (dryRun: boolean) => {
+    setRunningCalibration(true);
+    setActionError(null);
+    try {
+      const res = await api.runItemCalibration(role, { minAttempts: 5, minDelta: 15, dryRun });
+      await qc.invalidateQueries({ queryKey: ["calibration-audit"] });
+      toast({
+        tone: "success",
+        message:
+          locale === "tr"
+            ? dryRun
+              ? `Dry-run tamamlandı: ${res.calibratedCount} soru kalibrasyona uygun.`
+              : `Kalibrasyon uygulandı: ${res.calibratedCount} soru güncellendi.`
+            : dryRun
+              ? `Dry-run complete: ${res.calibratedCount} items eligible for recalibration.`
+              : `Calibration applied: ${res.calibratedCount} items updated.`,
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : locale === "tr"
+            ? "Kalibrasyon başarısız oldu."
+            : "Calibration failed.";
+      setActionError(message);
+      toast({ tone: "error", message });
+    } finally {
+      setRunningCalibration(false);
+    }
   };
 
   const reconcileConflict = async (target: "action" | "modal") => {
@@ -600,6 +647,16 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({
             setDrawerOpen(true);
           }}
           locale={locale}
+        />
+      }
+      calibrationPanel={
+        <CalibrationAuditPanel
+          items={calibrationItems}
+          history={calibrationHistory}
+          summary={calibrationSummary}
+          running={runningCalibration}
+          locale={locale}
+          onRunCalibration={handleRunCalibration}
         />
       }
       drawer={

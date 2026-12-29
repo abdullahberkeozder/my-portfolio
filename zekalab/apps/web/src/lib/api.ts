@@ -13,6 +13,8 @@ import type {
   N8nRoutingInfo,
   N8nRoutingStatus,
   PublicQuestionPayload,
+  QuestionCalibrationItem,
+  QuestionCalibrationLogEntry,
   SessionQuestionReviewItem,
   UserRole,
 } from "@zekalab/shared";
@@ -332,6 +334,42 @@ export const api = {
       checkpointCount: number;
       values: Record<string, unknown>;
     }>(`/api/agent/threads/${encodeURIComponent(threadId)}`, role),
+
+  getCalibrationAudit: (role: UserRole) =>
+    apiFetch<{
+      summary: {
+        totalPublished: number;
+        eligibleCount: number;
+        driftedCount: number;
+        avgAbsDrift: number;
+      };
+      items: QuestionCalibrationItem[];
+      history: QuestionCalibrationLogEntry[];
+    }>("/api/analytics/calibration", role),
+
+  runItemCalibration: (
+    role: UserRole,
+    payload: { minAttempts?: number; minDelta?: number; dryRun?: boolean }
+  ) =>
+    apiFetch<{
+      ok: boolean;
+      dryRun: boolean;
+      triggerSource: string;
+      evaluatedCount: number;
+      calibratedCount: number;
+      updates: Array<{
+        questionId: string;
+        eloBefore: number;
+        eloAfter: number;
+        delta: number;
+        attempts: number;
+        solveRatePct: number;
+      }>;
+      ranAt: string;
+    }>("/api/analytics/calibration/run", role, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 
   retryN8nDispatch: (role: UserRole, questionId: string) =>
     apiFetch<{ ok: boolean; questionId: string; n8nRouting: N8nRoutingInfo }>(

@@ -1,0 +1,147 @@
+{
+  "name": "ZekaLab — Weekly IRT 3PL Item Calibration",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 3 * * 0"
+            }
+          ]
+        }
+      },
+      "id": "cron-weekly-calibration",
+      "name": "Weekly Sunday 03:00 TRT",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 260]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.ZEKALAB_API_URL || 'http://host.docker.internal:4000'}}/api/analytics/calibration",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-N8N-Secret",
+              "value": "={{$env.N8N_WEBHOOK_SECRET}}"
+            }
+          ]
+        }
+      },
+      "id": "http-fetch-calibration",
+      "name": "Fetch Calibration Audit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 260]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{$json.summary.driftedCount}}",
+              "operation": "larger",
+              "value2": 0
+            }
+          ]
+        }
+      },
+      "id": "if-drift-detected",
+      "name": "Drift Detected?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [700, 260]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.ZEKALAB_API_URL || 'http://host.docker.internal:4000'}}/api/analytics/calibration/run",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-N8N-Secret",
+              "value": "={{$env.N8N_WEBHOOK_SECRET}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ minAttempts: 10, minDelta: 20, dryRun: false }) }}"
+      },
+      "id": "http-apply-calibration",
+      "name": "Apply IRT 3PL Calibration",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [950, 180]
+    },
+    {
+      "parameters": {
+        "jsCode": "const res = $input.first().json;\nreturn [{ json: { ok: true, calibratedCount: res.calibratedCount || 0, triggerSource: res.triggerSource || 'n8n_cron', ranAt: res.ranAt || new Date().toISOString() } }];"
+      },
+      "id": "code-summary-log",
+      "name": "Build Calibration Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1190, 180]
+    }
+  ],
+  "connections": {
+    "Weekly Sunday 03:00 TRT": {
+      "main": [
+        [
+          {
+            "node": "Fetch Calibration Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Calibration Audit": {
+      "main": [
+        [
+          {
+            "node": "Drift Detected?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drift Detected?": {
+      "main": [
+        [
+          {
+            "node": "Apply IRT 3PL Calibration",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Apply IRT 3PL Calibration": {
+      "main": [
+        [
+          {
+            "node": "Build Calibration Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Istanbul"
+  }
+}
