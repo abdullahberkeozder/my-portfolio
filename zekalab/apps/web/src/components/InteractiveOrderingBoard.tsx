@@ -1,5 +1,5 @@
 import React, { useId, useMemo, useState } from "react";
-import { LayoutGroup, motion } from "motion/react";
+import { LayoutGroup, m } from "motion/react";
 import { CheckCircle2, RotateCcw, Shuffle, XCircle } from "lucide-react";
 import type { Locale, OrderingConstraint, OrderingSlotsSpec } from "@zekalab/shared";
 import { playClick, playCorrect } from "../lib/sound";
@@ -194,7 +194,7 @@ export const InteractiveOrderingBoard: React.FC<InteractiveOrderingBoardProps> =
                 <span className="font-mono text-[10px] font-bold text-[var(--text-muted)]">
                   #{idx + 1}
                 </span>
-                <motion.div
+                <m.div
                   key={token}
                   layout
                   layoutId={`${boardId}-tile-${token}`}
@@ -245,7 +245,7 @@ export const InteractiveOrderingBoard: React.FC<InteractiveOrderingBoardProps> =
                   >
                     {token}
                   </button>
-                </motion.div>
+                </m.div>
               </div>
             );
           })}

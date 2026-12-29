@@ -131,6 +131,7 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({
   const [simulateRetry, setSimulateRetry] = useState<boolean>(true);
   const [interactiveMode, setInteractiveMode] = useState<boolean>(false);
   const [generating, setGenerating] = useState<boolean>(false);
+  const [activePhaseLabel, setActivePhaseLabel] = useState<string | null>(null);
   const [busyQuestionId, setBusyQuestionId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [activeSubject, setActiveSubject] =
@@ -199,15 +200,39 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({
     const targetDifficulty = clamp(difficulty, 900, 2000);
     setDifficulty(targetDifficulty);
     setGenerating(true);
+    setActivePhaseLabel(locale === "tr" ? "Akış başlatılıyor" : "Starting stream");
     setActionError(null);
 
     try {
-      const res = await api.generatePuzzle(role, {
-        category,
-        targetDifficulty,
-        simulateRetry,
-        interactiveMode,
-      });
+      const res = await api.generatePuzzleStream(
+        role,
+        {
+          category,
+          targetDifficulty,
+          simulateRetry,
+          interactiveMode,
+        },
+        {
+          onStart: (meta) => {
+            setActiveSubject({
+              workflowRunId: meta.workflowRunId,
+              questionId: null,
+              blindPayloadHash: null,
+              traceSteps: [],
+              draftAttempts: [],
+            });
+            setNodeFilter(null);
+          },
+          onStep: (step) => {
+            setActivePhaseLabel(`${step.node} (#${step.attempt})`);
+            setActiveSubject((prev) =>
+              prev
+                ? { ...prev, traceSteps: [...prev.traceSteps, step] }
+                : { workflowRunId: null, traceSteps: [step], draftAttempts: [] }
+            );
+          },
+        }
+      );
       setActiveSubject(fromGenerateResult(res));
       setNodeFilter(null);
       await qc.invalidateQueries({ queryKey: ["review-queue"] });
@@ -234,6 +259,7 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({
       toast({ tone: "error", message });
     } finally {
       setGenerating(false);
+      setActivePhaseLabel(null);
     }
   };
 
@@ -511,6 +537,7 @@ export const StudioView: React.FC<{ role: UserRole; locale: Locale }> = ({
             interactiveMode={interactiveMode}
             onInteractiveModeChange={setInteractiveMode}
             generating={generating}
+            activePhaseLabel={activePhaseLabel}
             onGenerate={handleGenerate}
             locale={locale}
           />

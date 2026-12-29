@@ -99,6 +99,29 @@ export interface AgentRunRecord {
   decision_source?: DecisionSource | null;
 }
 
+export interface GeneratePuzzleResponse {
+  workflowRunId: string;
+  questionId: string | null;
+  status: string;
+  isValid: boolean;
+  retryCount: number;
+  qualityScore: number;
+  latencyMs: number;
+  verifierSolution: { solvedIndex: number; reasoning: string; confidencePct: number } | null;
+  blindPayloadHash?: string;
+  draftAttempts?: DraftAttemptRecord[];
+  n8nRouting?: N8nRoutingInfo;
+  interruptEnvelope?: HumanInterruptEnvelope | null;
+  traceSteps: AgentTraceStep[];
+}
+
+export interface GeneratePuzzlePayload {
+  category: CognitiveCategory;
+  targetDifficulty: number;
+  simulateRetry: boolean;
+  interactiveMode?: boolean;
+}
+
 export const api = {
   getHealth: () => apiFetch<{ status: string; dbMode: string; firebaseMode: string; aiMode: string; publishedQuestions: number }>("/health", "player"),
 
@@ -199,30 +222,90 @@ export const api = {
       dailyQuests: DailyQuest[];
     }>("/api/analytics/me", role),
 
-  generatePuzzle: (
+  generatePuzzle: (role: UserRole, payload: GeneratePuzzlePayload) =>
+    apiFetch<GeneratePuzzleResponse>("/api/agent/generate-question", role, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  generatePuzzleStream: async (
     role: UserRole,
-    payload: {
-      category: CognitiveCategory;
-      targetDifficulty: number;
-      simulateRetry: boolean;
-      interactiveMode?: boolean;
+    payload: GeneratePuzzlePayload,
+    handlers?: {
+      onStart?: (meta: { workflowRunId: string; category: CognitiveCategory; targetDifficulty: number }) => void;
+      onStep?: (step: AgentTraceStep) => void;
     }
-  ) =>
-    apiFetch<{
-      workflowRunId: string;
-      questionId: string | null;
-      status: string;
-      isValid: boolean;
-      retryCount: number;
-      qualityScore: number;
-      latencyMs: number;
-      verifierSolution: { solvedIndex: number; reasoning: string; confidencePct: number } | null;
-      blindPayloadHash?: string;
-      draftAttempts?: DraftAttemptRecord[];
-      n8nRouting?: N8nRoutingInfo;
-      interruptEnvelope?: HumanInterruptEnvelope | null;
-      traceSteps: AgentTraceStep[];
-    }>("/api/agent/generate-question", role, { method: "POST", body: JSON.stringify(payload) }),
+  ): Promise<GeneratePuzzleResponse> => {
+    const res = await fetch(`${API_BASE}/api/agent/generate-question/stream`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream",
+        "X-Demo-Role": role,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      const errData = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new ApiError(errData.error ?? `Request failed (${res.status})`, res.status, errData);
+    }
+    if (!res.body) {
+      throw new ApiError("Streaming response body unavailable", 500);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let finalResult: GeneratePuzzleResponse | null = null;
+
+    const processFrame = (frame: string) => {
+      const trimmed = frame.trim();
+      if (!trimmed) return;
+      let eventName = "message";
+      const dataLines: string[] = [];
+      for (const rawLine of trimmed.split(/\r?\n/)) {
+        if (rawLine.startsWith("event:")) {
+          eventName = rawLine.slice(6).trim();
+        } else if (rawLine.startsWith("data:")) {
+          dataLines.push(rawLine.slice(5).trim());
+        }
+      }
+      if (dataLines.length === 0) return;
+      const parsed = JSON.parse(dataLines.join("\n")) as unknown;
+      if (eventName === "start") {
+        handlers?.onStart?.(
+          parsed as { workflowRunId: string; category: CognitiveCategory; targetDifficulty: number }
+        );
+      } else if (eventName === "step") {
+        handlers?.onStep?.(parsed as AgentTraceStep);
+      } else if (eventName === "done") {
+        finalResult = parsed as GeneratePuzzleResponse;
+      } else if (eventName === "error") {
+        const errObj = parsed as { error?: string };
+        throw new ApiError(errObj.error ?? "Streaming generation failed", 500, parsed);
+      }
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split(/\r?\n\r?\n/);
+      buffer = parts.pop() ?? "";
+      for (const part of parts) {
+        processFrame(part);
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      processFrame(buffer);
+    }
+    if (!finalResult) {
+      throw new ApiError("SSE stream closed before completion", 500);
+    }
+    return finalResult;
+  },
 
   getReviewQueue: (role: UserRole) =>
     apiFetch<{ items: ReviewQueueItem[] }>("/api/agent/review-queue", role),

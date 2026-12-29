@@ -1,7 +1,12 @@
 import crypto from "node:crypto";
 import { Router, type Request } from "express";
 import { z } from "zod";
-import { CognitiveCategorySchema, LocaleSchema } from "@zekalab/shared";
+import {
+  CognitiveCategorySchema,
+  LocaleSchema,
+  type AgentTraceStep,
+  type CognitiveCategory,
+} from "@zekalab/shared";
 import { env } from "../config/env.js";
 import { getDb } from "../db/client.js";
 import { firebaseProjection } from "../firebase/admin.js";
@@ -74,6 +79,172 @@ function hasValidWebhookSecret(req: Request): boolean {
 
 export const agentRouter = Router();
 
+async function executeAndPersistGeneration(params: {
+  req: Request;
+  workflowRunId: string;
+  category: CognitiveCategory;
+  targetDifficulty: number;
+  simulateRetry: boolean;
+  interactiveMode: boolean;
+  onTraceStep?: (step: AgentTraceStep) => void;
+}) {
+  const { req, workflowRunId, category, targetDifficulty, simulateRetry, interactiveMode, onTraceStep } =
+    params;
+
+  const graphResult = await runPuzzleGenerationGraph({
+    category,
+    targetDifficulty,
+    simulateRetry,
+    interactiveMode,
+    onTraceStep,
+  });
+  const db = getDb();
+
+  let createdQuestionId: string | null = null;
+
+  if (graphResult.isValid && graphResult.finalQuestion) {
+    const fq = graphResult.finalQuestion;
+    createdQuestionId = await db.withTransaction(async (tx) => {
+      const qRes = await tx.query<{ id: string }>(
+        `INSERT INTO questions (category, difficulty_rating, status, source, cognitive_tags, created_by)
+         VALUES ($1, $2, 'pending_review', 'langgraph_ai', $3::jsonb, $4)
+         RETURNING id`,
+        [category, fq.eloRating, JSON.stringify(fq.cognitiveTags), req.user?.id ?? null]
+      );
+      const questionId = qRes.rows[0].id;
+
+      const qvRes = await tx.query<{ id: string }>(
+        `INSERT INTO question_versions
+           (question_id, version_num, prompt_tr, prompt_en, options_tr, options_en, correct_option_index, explanation_tr, explanation_en, visual_spec)
+         VALUES ($1, 1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8, $9::jsonb)
+         RETURNING id`,
+        [
+          questionId,
+          fq.stemTr,
+          fq.stemEn,
+          JSON.stringify(fq.optionsTr),
+          JSON.stringify(fq.optionsEn),
+          fq.canonicalAnswerIndex,
+          fq.explanationTr,
+          fq.explanationEn,
+          fq.visualSpec ? JSON.stringify(fq.visualSpec) : null,
+        ]
+      );
+
+      await tx.query("UPDATE questions SET active_version_id = $1 WHERE id = $2", [
+        qvRes.rows[0].id,
+        questionId,
+      ]);
+
+      return questionId;
+    });
+  }
+
+  const logStatus = graphResult.isValid ? "completed" : "rejected";
+  const traceSteps = [...graphResult.traceSteps];
+  let n8nRouting: {
+    status: string;
+    executionId: string | null;
+    resumeUrl: string | null;
+    dispatchedAt: string | null;
+    lastError: string | null;
+    signature?: string;
+  } = {
+    status: "local_only",
+    executionId: null,
+    resumeUrl: null,
+    dispatchedAt: null,
+    lastError: null,
+  };
+  let interruptEnvelope = null;
+
+  if (createdQuestionId && graphResult.finalQuestion) {
+    const fq = graphResult.finalQuestion;
+    const callbackUrl = `${req.protocol}://${req.get("host")}/api/agent/questions/${createdQuestionId}/n8n-decision`;
+    const dispatch = await dispatchVerifiedDraftToN8n({
+      questionId: createdQuestionId,
+      workflowRunId,
+      category,
+      eloRating: fq.eloRating,
+      qualityScore: fq.qualityScore,
+      retryCount: graphResult.retryCount,
+      blindPayloadHash: graphResult.blindPayloadHash,
+      stemTr: fq.stemTr,
+      stemEn: fq.stemEn,
+      verifierReasoning: graphResult.verifierSolution?.reasoning ?? "",
+      callbackUrl,
+    });
+
+    n8nRouting = {
+      status: dispatch.n8nStatus,
+      executionId: dispatch.n8nExecutionId,
+      resumeUrl: dispatch.n8nResumeUrl,
+      dispatchedAt: dispatch.n8nDispatchedAt,
+      lastError: dispatch.n8nLastError,
+      signature: dispatch.signature,
+    };
+    interruptEnvelope = dispatch.interruptEnvelope;
+    const n8nStep: AgentTraceStep = {
+      node: "n8nRouterNode",
+      status: dispatch.n8nStatus === "webhook_failed" ? "failed" : "passed",
+      latencyMs: dispatch.latencyMs,
+      summary:
+        dispatch.n8nStatus === "delivered"
+          ? `Dispatched HMAC-signed HITL envelope to n8n (${dispatch.n8nExecutionId})`
+          : dispatch.n8nStatus === "local_only"
+            ? `N8N_HITL_WEBHOOK_URL unset -> prepared signed local HITL envelope (${dispatch.n8nExecutionId})`
+            : `n8n webhook dispatch failed: ${dispatch.n8nLastError ?? "unknown error"}`,
+      attempt: graphResult.retryCount + 1,
+    };
+    traceSteps.push(n8nStep);
+    onTraceStep?.(n8nStep);
+  }
+
+  await db.query(
+    `INSERT INTO agent_generation_logs
+       (question_id, workflow_run_id, category, target_difficulty, model_name, retry_count, is_valid, quality_score, latency_ms, verifier_reasoning, trace_steps, status, draft_attempts, blind_payload_hash, n8n_status, n8n_execution_id, n8n_resume_url, n8n_dispatched_at, n8n_last_error)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13::jsonb, $14, $15, $16, $17, $18, $19)`,
+    [
+      createdQuestionId,
+      workflowRunId,
+      category,
+      targetDifficulty,
+      graphResult.modelName,
+      graphResult.retryCount,
+      graphResult.isValid,
+      graphResult.finalQuestion?.qualityScore ?? 0,
+      graphResult.totalLatencyMs,
+      graphResult.verifierSolution?.reasoning ?? graphResult.critique ?? "",
+      JSON.stringify(traceSteps),
+      logStatus,
+      JSON.stringify(graphResult.draftAttempts ?? []),
+      graphResult.blindPayloadHash || null,
+      n8nRouting.status,
+      n8nRouting.executionId,
+      n8nRouting.resumeUrl,
+      n8nRouting.dispatchedAt,
+      n8nRouting.lastError,
+    ]
+  );
+
+  return {
+    workflowRunId,
+    questionId: createdQuestionId,
+    status: createdQuestionId ? "pending_review" : "rejected",
+    isValid: graphResult.isValid,
+    retryCount: graphResult.retryCount,
+    qualityScore: graphResult.finalQuestion?.qualityScore ?? 0,
+    latencyMs: graphResult.totalLatencyMs,
+    verifierSolution: graphResult.verifierSolution,
+    blindPayloadHash: graphResult.blindPayloadHash,
+    draftAttempts: graphResult.draftAttempts ?? [],
+    n8nRouting,
+    interruptEnvelope,
+    traceSteps,
+    finalQuestion: graphResult.finalQuestion,
+  };
+}
+
 /**
  * POST /api/agent/generate-question
  * Accessible by Editor/Admin OR n8n automation via X-N8N-Secret / Bearer secret.
@@ -101,158 +272,92 @@ agentRouter.post("/generate-question", generateLimiter, async (req, res, next) =
     }
 
     const { category, targetDifficulty, simulateRetry, interactiveMode } = parsed.data;
-    const graphResult = await runPuzzleGenerationGraph({
+    const workflowRunId = `run-${crypto.randomUUID().slice(0, 8)}`;
+    const payload = await executeAndPersistGeneration({
+      req,
+      workflowRunId,
       category,
       targetDifficulty,
       simulateRetry,
       interactiveMode,
     });
-    const workflowRunId = `run-${crypto.randomUUID().slice(0, 8)}`;
-    const db = getDb();
 
-    let createdQuestionId: string | null = null;
-
-    if (graphResult.isValid && graphResult.finalQuestion) {
-      const fq = graphResult.finalQuestion;
-      createdQuestionId = await db.withTransaction(async (tx) => {
-        const qRes = await tx.query<{ id: string }>(
-          `INSERT INTO questions (category, difficulty_rating, status, source, cognitive_tags, created_by)
-           VALUES ($1, $2, 'pending_review', 'langgraph_ai', $3::jsonb, $4)
-           RETURNING id`,
-          [category, fq.eloRating, JSON.stringify(fq.cognitiveTags), req.user?.id ?? null]
-        );
-        const questionId = qRes.rows[0].id;
-
-        const qvRes = await tx.query<{ id: string }>(
-          `INSERT INTO question_versions
-             (question_id, version_num, prompt_tr, prompt_en, options_tr, options_en, correct_option_index, explanation_tr, explanation_en, visual_spec)
-           VALUES ($1, 1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8, $9::jsonb)
-           RETURNING id`,
-          [
-            questionId,
-            fq.stemTr,
-            fq.stemEn,
-            JSON.stringify(fq.optionsTr),
-            JSON.stringify(fq.optionsEn),
-            fq.canonicalAnswerIndex,
-            fq.explanationTr,
-            fq.explanationEn,
-            fq.visualSpec ? JSON.stringify(fq.visualSpec) : null,
-          ]
-        );
-
-        await tx.query("UPDATE questions SET active_version_id = $1 WHERE id = $2", [
-          qvRes.rows[0].id,
-          questionId,
-        ]);
-
-        return questionId;
-      });
-    }
-
-    const logStatus = graphResult.isValid ? "completed" : "rejected";
-    let traceSteps = [...graphResult.traceSteps];
-    let n8nRouting: {
-      status: string;
-      executionId: string | null;
-      resumeUrl: string | null;
-      dispatchedAt: string | null;
-      lastError: string | null;
-      signature?: string;
-    } = {
-      status: "local_only",
-      executionId: null,
-      resumeUrl: null,
-      dispatchedAt: null,
-      lastError: null,
-    };
-    let interruptEnvelope = null;
-
-    if (createdQuestionId && graphResult.finalQuestion) {
-      const fq = graphResult.finalQuestion;
-      const callbackUrl = `${req.protocol}://${req.get("host")}/api/agent/questions/${createdQuestionId}/n8n-decision`;
-      const dispatch = await dispatchVerifiedDraftToN8n({
-        questionId: createdQuestionId,
-        workflowRunId,
-        category,
-        eloRating: fq.eloRating,
-        qualityScore: fq.qualityScore,
-        retryCount: graphResult.retryCount,
-        blindPayloadHash: graphResult.blindPayloadHash,
-        stemTr: fq.stemTr,
-        stemEn: fq.stemEn,
-        verifierReasoning: graphResult.verifierSolution?.reasoning ?? "",
-        callbackUrl,
-      });
-
-      n8nRouting = {
-        status: dispatch.n8nStatus,
-        executionId: dispatch.n8nExecutionId,
-        resumeUrl: dispatch.n8nResumeUrl,
-        dispatchedAt: dispatch.n8nDispatchedAt,
-        lastError: dispatch.n8nLastError,
-        signature: dispatch.signature,
-      };
-      interruptEnvelope = dispatch.interruptEnvelope;
-      traceSteps.push({
-        node: "n8nRouterNode",
-        status: dispatch.n8nStatus === "webhook_failed" ? "failed" : "passed",
-        latencyMs: dispatch.latencyMs,
-        summary:
-          dispatch.n8nStatus === "delivered"
-            ? `Dispatched HMAC-signed HITL envelope to n8n (${dispatch.n8nExecutionId})`
-            : dispatch.n8nStatus === "local_only"
-              ? `N8N_HITL_WEBHOOK_URL unset -> prepared signed local HITL envelope (${dispatch.n8nExecutionId})`
-              : `n8n webhook dispatch failed: ${dispatch.n8nLastError ?? "unknown error"}`,
-        attempt: graphResult.retryCount + 1,
-      });
-    }
-
-    await db.query(
-      `INSERT INTO agent_generation_logs
-         (question_id, workflow_run_id, category, target_difficulty, model_name, retry_count, is_valid, quality_score, latency_ms, verifier_reasoning, trace_steps, status, draft_attempts, blind_payload_hash, n8n_status, n8n_execution_id, n8n_resume_url, n8n_dispatched_at, n8n_last_error)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13::jsonb, $14, $15, $16, $17, $18, $19)`,
-      [
-        createdQuestionId,
-        workflowRunId,
-        category,
-        targetDifficulty,
-        graphResult.modelName,
-        graphResult.retryCount,
-        graphResult.isValid,
-        graphResult.finalQuestion?.qualityScore ?? 0,
-        graphResult.totalLatencyMs,
-        graphResult.verifierSolution?.reasoning ?? graphResult.critique ?? "",
-        JSON.stringify(traceSteps),
-        logStatus,
-        JSON.stringify(graphResult.draftAttempts ?? []),
-        graphResult.blindPayloadHash || null,
-        n8nRouting.status,
-        n8nRouting.executionId,
-        n8nRouting.resumeUrl,
-        n8nRouting.dispatchedAt,
-        n8nRouting.lastError,
-      ]
-    );
-
-    res.status(201).json({
-      workflowRunId,
-      questionId: createdQuestionId,
-      status: createdQuestionId ? "pending_review" : "rejected",
-      isValid: graphResult.isValid,
-      retryCount: graphResult.retryCount,
-      qualityScore: graphResult.finalQuestion?.qualityScore ?? 0,
-      latencyMs: graphResult.totalLatencyMs,
-      verifierSolution: graphResult.verifierSolution,
-      blindPayloadHash: graphResult.blindPayloadHash,
-      draftAttempts: graphResult.draftAttempts ?? [],
-      n8nRouting,
-      interruptEnvelope,
-      traceSteps,
-      finalQuestion: graphResult.finalQuestion,
-    });
+    res.status(201).json(payload);
   } catch (err) {
     next(err);
+  }
+});
+
+/**
+ * POST /api/agent/generate-question/stream
+ * SSE variant of /generate-question emitting start, step, done, and error events.
+ */
+agentRouter.post("/generate-question/stream", generateLimiter, async (req, res) => {
+  const isWebhook = hasValidWebhookSecret(req);
+  if (!isWebhook) {
+    try {
+      await new Promise<void>((resolve, reject) => {
+        authMiddleware(req, res, (err?: unknown) => (err ? reject(err) : resolve()));
+      });
+    } catch (err) {
+      if (!res.headersSent) {
+        res.status(401).json({ error: err instanceof Error ? err.message : "Unauthorized" });
+      }
+      return;
+    }
+    if (res.headersSent) return;
+    if (!req.user || !["editor", "admin"].includes(req.user.role)) {
+      res.status(403).json({ error: "Forbidden: editor/admin role or valid n8n webhook secret required" });
+      return;
+    }
+  }
+
+  const parsed = GenerateQuestionSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid generation payload", details: parsed.error.flatten() });
+    return;
+  }
+
+  const { category, targetDifficulty, simulateRetry, interactiveMode } = parsed.data;
+
+  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders();
+
+  let closed = false;
+  req.on("close", () => {
+    closed = true;
+  });
+
+  const sendEvent = (event: string, data: unknown) => {
+    if (!closed && !res.writableEnded) {
+      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    }
+  };
+
+  const workflowRunId = `run-${crypto.randomUUID().slice(0, 8)}`;
+  sendEvent("start", { workflowRunId, category, targetDifficulty, interactiveMode });
+
+  try {
+    const payload = await executeAndPersistGeneration({
+      req,
+      workflowRunId,
+      category,
+      targetDifficulty,
+      simulateRetry,
+      interactiveMode,
+      onTraceStep: (step) => sendEvent("step", step),
+    });
+    sendEvent("done", payload);
+  } catch (err) {
+    sendEvent("error", {
+      error: err instanceof Error ? err.message : "Streaming generation failed",
+      requestId: req.requestId,
+    });
+  } finally {
+    if (!res.writableEnded) res.end();
   }
 });
 

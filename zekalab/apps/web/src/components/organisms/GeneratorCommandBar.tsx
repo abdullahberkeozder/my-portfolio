@@ -20,6 +20,7 @@ export interface GeneratorCommandBarProps {
   interactiveMode: boolean;
   onInteractiveModeChange: (v: boolean) => void;
   generating: boolean;
+  activePhaseLabel?: string | null;
   onGenerate: () => void;
   locale: Locale;
 }
@@ -34,6 +35,7 @@ export const GeneratorCommandBar: React.FC<GeneratorCommandBarProps> = ({
   interactiveMode,
   onInteractiveModeChange,
   generating,
+  activePhaseLabel,
   onGenerate,
   locale,
 }) => {
@@ -90,7 +92,13 @@ export const GeneratorCommandBar: React.FC<GeneratorCommandBarProps> = ({
 
       <ThinkingPhasePill
         active={generating}
-        label={locale === "tr" ? "LangGraph çalışıyor..." : "Running blind solver..."}
+        label={
+          activePhaseLabel
+            ? `${activePhaseLabel}...`
+            : locale === "tr"
+              ? "LangGraph çalışıyor..."
+              : "Running blind solver..."
+        }
       />
 
       <ZekaButton

@@ -1,8 +1,8 @@
 import React from "react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 
 /**
- * Adapted from gravity-ui/aikit atoms/DiffStat: compact +N / -M pill.
+ * Compact repair delta badge (ΔN edits).
  */
 export const DiffStat: React.FC<{ count: number; label?: string }> = ({ count, label }) => {
   if (count <= 0) return null;
@@ -15,8 +15,7 @@ export const DiffStat: React.FC<{ count: number; label?: string }> = ({ count, l
 };
 
 /**
- * Adapted from flohoeller/affectui thinking-loader-clean.tsx:
- * calm phase indicator for active LangGraph execution.
+ * Subtle pulsing phase indicator for active LangGraph execution.
  */
 export const ThinkingPhasePill: React.FC<{ active: boolean; label: string }> = ({
   active,
@@ -24,7 +23,7 @@ export const ThinkingPhasePill: React.FC<{ active: boolean; label: string }> = (
 }) => {
   if (!active) return null;
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 2 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -2 }}
@@ -32,12 +31,12 @@ export const ThinkingPhasePill: React.FC<{ active: boolean; label: string }> = (
       role="status"
       aria-live="polite"
     >
-      <motion.span
+      <m.span
         className="h-2 w-2 rounded-full bg-[#5E6AD2] dark:bg-[#8E98F5]"
         animate={{ opacity: [0.35, 1, 0.35], scale: [0.85, 1.1, 0.85] }}
         transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
       />
       <span>{label}</span>
-    </motion.div>
+    </m.div>
   );
 };

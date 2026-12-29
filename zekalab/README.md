@@ -216,6 +216,7 @@ WHERE user_id = $1;
 | `GET` | `/api/analytics/calibration` | `editor` / `admin` | Empirical difficulty audit via `PERCENTILE_CONT(0.5)` |
 | `GET` | `/api/analytics/raven-preview` | Public | Seeded procedural 3×3 Raven's Matrix generator |
 | `POST` | `/api/agent/generate-question` | `editor`/`admin` or `X-N8N-Secret` | Invokes LangGraph Blind Verifier graph & queues `pending_review` |
+| `POST` | `/api/agent/generate-question/stream` | `editor`/`admin` or `X-N8N-Secret` | Live SSE stream (`start`, per-node `step`, `done`) of LangGraph execution |
 | `GET` | `/api/agent/runs` | `editor` / `admin` | Run history, validity rate & self-healed telemetry |
 | `GET` | `/api/agent/review-queue` | `editor` / `admin` | Pending HITL drafts with verifier reasoning & trace spans |
 | `PATCH` | `/api/agent/questions/:id` | `editor` / `admin` | Edits `pending_review`/`draft` TR/EN stems, options, canonical index & Elo |
@@ -238,21 +239,26 @@ Measured on **20,000 synthetic `elo_history` rows** executing `DISTINCT ON + DEN
 | **With `idx_elo_user_cat_time (user_id, category, recorded_at DESC)`** | **`1.04 ms`** | **`3.76×`** |
 
 ### 2. Frontend Production Bundle (`npm run build`, Vite 6.4)
-Route-based `React.lazy` splitting isolates Recharts, MUI v7 Studio, and Firebase so each view stays fast:
+Route-based `React.lazy` splitting + `LazyMotion (domMax, strict)` + lazy Firebase SDK + `manualChunks` isolate every vendor so route chunks stay tiny:
 
 | Chunk | Raw | Gzip |
 | :--- | :---: | :---: |
-| `AnalyticsView` | `43.61 kB` | **`11.48 kB`** |
-| `ArenaView` | `72.24 kB` | **`20.52 kB`** |
+| `InteractiveOrderingBoard` *(`m` + `LayoutGroup`)* | `9.04 kB` | **`3.35 kB`** |
+| `LeaderboardView` *(Firebase loaded on demand)* | `11.34 kB` | **`3.88 kB`** |
+| `AnalyticsView` | `17.40 kB` | **`5.29 kB`** |
+| `vendor-query` *(TanStack Query)* | `38.47 kB` | **`11.60 kB`** |
+| `index.js` *(App shell)* | `47.77 kB` | **`15.39 kB`** |
+| `ArenaView` | `49.54 kB` | **`14.21 kB`** |
+| `StudioView` *(SSE + Atomic Design)* | `58.57 kB` | **`16.59 kB`** |
 | `index.css` *(Tailwind v4 + tokens)* | `90.62 kB` | **`14.85 kB`** |
-| `InteractiveOrderingBoard` *(`motion/react`)* | `133.34 kB` | **`43.99 kB`** |
-| `StudioView` *(MUI v7 + Atomic Design)* | `252.26 kB` | **`74.56 kB`** |
-| `LeaderboardView` *(includes Firebase SDK)* | `353.44 kB` | **`89.34 kB`** |
-| `index.js` *(App shell + Query)* | `399.71 kB` | **`126.95 kB`** |
-| `generateCategoricalChart` *(Recharts)* | `409.88 kB` | **`112.24 kB`** |
+| `vendor-motion` *(`domMax`)* | `126.38 kB` | **`41.34 kB`** |
+| `vendor-react` | `223.81 kB` | **`69.46 kB`** |
+| `vendor-mui` | `276.70 kB` | **`85.85 kB`** |
+| `vendor-recharts` | `463.83 kB` | **`121.51 kB`** |
+| `vendor-firebase` *(only when configured)* | `509.74 kB` | **`126.29 kB`** |
 
 ### 3. Automated Quality Suites & CI
-* **Vitest + Supertest (`npm run test:api`):** **29/29 passing** across 6 suites (`app.test.ts`, `phase2.test.ts`, `phase3.test.ts`, `procedural.test.ts`, `langgraph_n8n.test.ts`, `hardening.test.ts`) — covers migrations/rollbacks, dynamic SQL migration discovery, RBAC `403`, JSON `404`, anti-spoiler checks, replay `409`, anomaly flagging `<400ms`, session refresh recovery, Glicko-2 updates, SQL window functions, 200-seed procedural stress tests, LangGraph self-heal retry traces, raw-body HMAC-SHA256 n8n callbacks with ±5m timestamp replay protection and atomic CAS `409`, fixed-window API rate limiting (`429` + `Retry-After`), HITL draft editing (`PATCH` `200`/`403`/`400`/`409`), EN/TR Socratic leak guardrails, and n8n JSON schema checks.
+* **Vitest + Supertest (`npm run test:api`):** **31/31 passing** across 7 suites (`app.test.ts`, `phase2.test.ts`, `phase3.test.ts`, `procedural.test.ts`, `langgraph_n8n.test.ts`, `hardening.test.ts`, `streaming.test.ts`) — covers migrations/rollbacks, dynamic SQL migration discovery, RBAC `403`, JSON `404`, anti-spoiler checks, replay `409`, anomaly flagging `<400ms`, session refresh recovery, Glicko-2 updates, SQL window functions, 200-seed procedural stress tests, LangGraph self-heal retry traces, SSE node streaming, raw-body HMAC-SHA256 n8n callbacks with ±5m timestamp replay protection and atomic CAS `409`, fixed-window API rate limiting (`429` + `Retry-After`), HITL draft editing (`PATCH` `200`/`403`/`400`/`409`), EN/TR Socratic leak guardrails, and n8n JSON schema checks.
 * **TypeScript (`npm run typecheck`):** **0 errors** across `@zekalab/shared`, `@zekalab/api`, and `@zekalab/web`.
 * **Firestore Security Rules (`npm run test:rules`):** [`firebase/firestore.rules.test.ts`](./firebase/firestore.rules.test.ts) using `@firebase/rules-unit-testing`.
 * **Playwright E2E (`npm run test:e2e`):** [`tests/e2e/zekalab.spec.ts`](./tests/e2e/zekalab.spec.ts) — **5/5 passing** (covering anti-spoiler `waitForResponse` verification, `TraceInspectorDrawer` `[REDACTED: canonicalAnswerIndex]` proof, HITL edit/publish, Command Palette, Infinite Procedural mode, Session Review curve, and Simulate n8n Approval callback).

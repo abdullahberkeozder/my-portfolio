@@ -1,5 +1,3 @@
-import { initializeApp, getApps } from "firebase/app";
-import { collection, getFirestore, limit, onSnapshot, orderBy, query } from "firebase/firestore";
 import type { LeaderboardEntry } from "@zekalab/shared";
 
 const firebaseConfig = {
@@ -18,21 +16,38 @@ export function subscribeLiveLeaderboard(
     return () => {};
   }
 
-  const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
-  const db = getFirestore(app);
-  const q = query(
-    collection(db, "leaderboards", period, "entries"),
-    orderBy("elo", "desc"),
-    limit(20)
-  );
+  let cancelled = false;
+  let unsub: () => void = () => {};
 
-  return onSnapshot(q, (snap) => {
-    const entries = snap.docs.map((d, idx) => ({
-      ...(d.data() as LeaderboardEntry),
-      rank: idx + 1,
-    }));
-    if (entries.length > 0) {
-      onUpdate(entries);
-    }
-  });
+  void Promise.all([import("firebase/app"), import("firebase/firestore")])
+    .then(([appMod, fsMod]) => {
+      if (cancelled) return;
+      const app = appMod.getApps().length
+        ? appMod.getApps()[0]
+        : appMod.initializeApp(firebaseConfig);
+      const db = fsMod.getFirestore(app);
+      const q = fsMod.query(
+        fsMod.collection(db, "leaderboards", period, "entries"),
+        fsMod.orderBy("elo", "desc"),
+        fsMod.limit(20)
+      );
+
+      unsub = fsMod.onSnapshot(q, (snap) => {
+        const entries = snap.docs.map((d, idx) => ({
+          ...(d.data() as LeaderboardEntry),
+          rank: idx + 1,
+        }));
+        if (entries.length > 0) {
+          onUpdate(entries);
+        }
+      });
+    })
+    .catch(() => {
+      // Fallback gracefully to PostgreSQL REST polling if Firebase SDK fails to load
+    });
+
+  return () => {
+    cancelled = true;
+    unsub();
+  };
 }

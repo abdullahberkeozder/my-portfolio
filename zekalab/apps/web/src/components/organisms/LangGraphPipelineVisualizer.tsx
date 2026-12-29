@@ -1,6 +1,6 @@
 import React from "react";
 import { ArrowRight, RefreshCw } from "lucide-react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import type { AgentTraceStep, Locale } from "@zekalab/shared";
 import { GraphNodeCard, type NodeVisualState } from "../molecules";
 
@@ -188,7 +188,7 @@ export const LangGraphPipelineVisualizer: React.FC<LangGraphPipelineVisualizerPr
             <div />
             <div className="relative px-[12%]">
               <svg viewBox="0 0 420 30" className="h-7 w-full overflow-visible" aria-hidden="true">
-                <motion.path
+                <m.path
                   d="M 386 2 L 386 16 Q 386 24 378 24 L 42 24 Q 34 24 34 16 L 34 5"
                   fill="none"
                   stroke={hasRetryStep ? "#F59E0B" : "currentColor"}

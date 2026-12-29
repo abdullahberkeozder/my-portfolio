@@ -864,19 +864,38 @@ export async function runPuzzleGenerationGraph(input: {
   simulateRetry?: boolean;
   interactiveMode?: boolean;
   seed?: number;
+  onTraceStep?: (step: AgentTraceStep) => void;
 }) {
   const t0 = Date.now();
   const seed = input.seed ?? (Date.now() ^ Math.floor(Math.random() * 1_000_000));
-  const result = await puzzleAgentGraph.invoke(
-    {
-      category: input.category,
-      targetDifficulty: input.targetDifficulty,
-      seed,
-      simulateRetry: input.simulateRetry ?? false,
-      interactiveMode: input.interactiveMode ?? false,
-    },
-    { recursionLimit: 16 }
-  );
+  const initialInput = {
+    category: input.category,
+    targetDifficulty: input.targetDifficulty,
+    seed,
+    simulateRetry: input.simulateRetry ?? false,
+    interactiveMode: input.interactiveMode ?? false,
+  };
+
+  let result: Awaited<ReturnType<typeof puzzleAgentGraph.invoke>> | null = null;
+  if (input.onTraceStep) {
+    const stream = await puzzleAgentGraph.stream(initialInput, {
+      streamMode: "values",
+      recursionLimit: 16,
+    });
+    let emittedCount = 0;
+    for await (const snapshot of stream) {
+      result = snapshot;
+      const steps = snapshot.traceSteps ?? [];
+      while (emittedCount < steps.length) {
+        input.onTraceStep(steps[emittedCount]);
+        emittedCount += 1;
+      }
+    }
+  }
+
+  if (!result) {
+    result = await puzzleAgentGraph.invoke(initialInput, { recursionLimit: 16 });
+  }
 
   return {
     ...result,
