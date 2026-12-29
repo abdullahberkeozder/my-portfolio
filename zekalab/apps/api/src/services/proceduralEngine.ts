@@ -7,7 +7,7 @@ import type {
   OrderingSlotsSpec,
   ProceduralPuzzleOutput,
 } from "@zekalab/shared";
-import { solveOrderingConstraints } from "../ai/puzzleGraph.js";
+import { solveOrderingConstraints } from "./orderingSolver.js";
 import { generateProceduralRavenPuzzle, type RavenRule } from "./ravenGenerator.js";
 
 /** Deterministic Mulberry32 PRNG */

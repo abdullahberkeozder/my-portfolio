@@ -18,6 +18,7 @@ const EnvSchema = z.object({
   GEMINI_API_KEY: z.string().optional().default(""),
   OPENAI_API_KEY: z.string().optional().default(""),
   N8N_WEBHOOK_SECRET: z.string().default("zekalab-dev-webhook-secret"),
+  N8N_HITL_WEBHOOK_URL: z.string().optional().default(""),
   N8N_PUBLISH_WEBHOOK_URL: z.string().optional().default(""),
 });
 

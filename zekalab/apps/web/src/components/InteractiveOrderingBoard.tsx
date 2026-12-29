@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useId, useMemo, useState } from "react";
+import { LayoutGroup, motion } from "motion/react";
 import { CheckCircle2, RotateCcw, Shuffle, XCircle } from "lucide-react";
 import type { Locale, OrderingConstraint, OrderingSlotsSpec } from "@zekalab/shared";
 import { playClick, playCorrect } from "../lib/sound";
@@ -35,6 +36,7 @@ export const InteractiveOrderingBoard: React.FC<InteractiveOrderingBoardProps> =
   locale,
   compact = false,
 }) => {
+  const boardId = useId();
   const [order, setOrder] = useState<string[]>(() =>
     spec.initialOrder.length === spec.tokens.length ? [...spec.initialOrder] : [...spec.tokens]
   );
@@ -175,70 +177,80 @@ export const InteractiveOrderingBoard: React.FC<InteractiveOrderingBoardProps> =
       </div>
 
       {/* Tactile Slot Tray */}
-      <div
-        role="group"
-        aria-label={locale === "tr" ? "Sıralama yuvaları" : "Ordering slots"}
-        className={`mx-auto grid gap-2.5 ${order.length === 4 ? "grid-cols-4" : "grid-cols-5"} ${
-          compact ? "max-w-[300px]" : "max-w-[420px]"
-        }`}
-      >
-        {order.map((token, idx) => {
-          const isSelected = selectedIdx === idx || grabbedIdx === idx;
-          const isDropTarget = hoverDropIdx === idx && dragIdx !== null && dragIdx !== idx;
+      <LayoutGroup id={boardId}>
+        <div
+          role="group"
+          aria-label={locale === "tr" ? "Sıralama yuvaları" : "Ordering slots"}
+          className={`mx-auto grid gap-2.5 ${order.length === 4 ? "grid-cols-4" : "grid-cols-5"} ${
+            compact ? "max-w-[300px]" : "max-w-[420px]"
+          }`}
+        >
+          {order.map((token, idx) => {
+            const isSelected = selectedIdx === idx || grabbedIdx === idx;
+            const isDropTarget = hoverDropIdx === idx && dragIdx !== null && dragIdx !== idx;
 
-          return (
-            <div key={`slot-${idx}`} className="flex flex-col items-center gap-1">
-              <span className="font-mono text-[10px] font-bold text-[var(--text-muted)]">
-                #{idx + 1}
-              </span>
-              <button
-                type="button"
-                draggable
-                aria-grabbed={grabbedIdx === idx}
-                aria-label={
-                  locale === "tr"
-                    ? `${token} taşı, ${idx + 1}. sıra`
-                    : `Tile ${token}, slot ${idx + 1}`
-                }
-                onDragStart={() => {
-                  setDragIdx(idx);
-                  setSelectedIdx(null);
-                }}
-                onDragEnd={() => {
-                  setDragIdx(null);
-                  setHoverDropIdx(null);
-                }}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setHoverDropIdx(idx);
-                }}
-                onDragLeave={() => setHoverDropIdx((cur) => (cur === idx ? null : cur))}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  if (dragIdx !== null) swapPositions(dragIdx, idx);
-                  setDragIdx(null);
-                  setHoverDropIdx(null);
-                }}
-                onClick={() => handleTileClick(idx)}
-                onKeyDown={(e) => handleTileKeyDown(e, idx)}
-                className={`flex aspect-square w-full cursor-grab items-center justify-center rounded-2xl border font-display font-extrabold transition-all duration-150 active:translate-y-0.5 active:cursor-grabbing ${
-                  compact ? "text-lg" : "text-2xl"
-                } ${
-                  allSatisfied
-                    ? "border-[#22B34B] bg-[#29CC57]/15 text-[#137A30] shadow-[0_3px_0_#1B8F3C] dark:border-[#29CC57] dark:text-[#4AE073]"
-                    : isSelected
-                      ? "border-[#1D4ED8] bg-blue-50 text-[#1D4ED8] shadow-[0_3px_0_#172E83] ring-2 ring-[#1D4ED8]/30 dark:border-[#6B77E8] dark:bg-[#5E6AD2]/20 dark:text-white"
-                      : isDropTarget
-                        ? "scale-[1.04] border-dashed border-[#1D4ED8] bg-blue-50/70 text-[#1D4ED8] dark:border-[#6B77E8] dark:bg-[#5E6AD2]/15"
-                        : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[0_3px_0_var(--border-strong)] hover:-translate-y-0.5 hover:border-[#1D4ED8]/60"
-                }`}
-              >
-                {token}
-              </button>
-            </div>
-          );
-        })}
-      </div>
+            return (
+              <div key={`slot-${idx}`} className="flex flex-col items-center gap-1">
+                <span className="font-mono text-[10px] font-bold text-[var(--text-muted)]">
+                  #{idx + 1}
+                </span>
+                <motion.div
+                  key={token}
+                  layout
+                  layoutId={`${boardId}-tile-${token}`}
+                  transition={{ type: "spring", stiffness: 520, damping: 34, mass: 0.7 }}
+                  className="w-full"
+                >
+                  <button
+                    type="button"
+                    draggable
+                    aria-grabbed={grabbedIdx === idx}
+                    aria-label={
+                      locale === "tr"
+                        ? `${token} taşı, ${idx + 1}. sıra`
+                        : `Tile ${token}, slot ${idx + 1}`
+                    }
+                    onDragStart={() => {
+                      setDragIdx(idx);
+                      setSelectedIdx(null);
+                    }}
+                    onDragEnd={() => {
+                      setDragIdx(null);
+                      setHoverDropIdx(null);
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setHoverDropIdx(idx);
+                    }}
+                    onDragLeave={() => setHoverDropIdx((cur) => (cur === idx ? null : cur))}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (dragIdx !== null) swapPositions(dragIdx, idx);
+                      setDragIdx(null);
+                      setHoverDropIdx(null);
+                    }}
+                    onClick={() => handleTileClick(idx)}
+                    onKeyDown={(e) => handleTileKeyDown(e, idx)}
+                    className={`flex aspect-square w-full cursor-grab items-center justify-center rounded-2xl border font-display font-extrabold transition-colors duration-150 active:translate-y-0.5 active:cursor-grabbing ${
+                      compact ? "text-lg" : "text-2xl"
+                    } ${
+                      allSatisfied
+                        ? "border-[#22B34B] bg-[#29CC57]/15 text-[#137A30] shadow-[0_3px_0_#1B8F3C] dark:border-[#29CC57] dark:text-[#4AE073]"
+                        : isSelected
+                          ? "border-[#1D4ED8] bg-blue-50 text-[#1D4ED8] shadow-[0_3px_0_#172E83] ring-2 ring-[#1D4ED8]/30 dark:border-[#6B77E8] dark:bg-[#5E6AD2]/20 dark:text-white"
+                          : isDropTarget
+                            ? "scale-[1.04] border-dashed border-[#1D4ED8] bg-blue-50/70 text-[#1D4ED8] dark:border-[#6B77E8] dark:bg-[#5E6AD2]/15"
+                            : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[0_3px_0_var(--border-strong)] hover:-translate-y-0.5 hover:border-[#1D4ED8]/60"
+                    }`}
+                  >
+                    {token}
+                  </button>
+                </motion.div>
+              </div>
+            );
+          })}
+        </div>
+      </LayoutGroup>
 
       {/* Live Constraint-Check Pills */}
       <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">

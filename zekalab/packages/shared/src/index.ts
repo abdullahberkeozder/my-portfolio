@@ -74,7 +74,14 @@ export interface CategoryAnalytics {
 }
 
 export interface AgentTraceStep {
-  node: "generatorNode" | "verifierNode" | "calibratorNode" | "rejectNode";
+  node:
+    | "generatorNode"
+    | "blindSolverNode"
+    | "judgeNode"
+    | "verifierNode"
+    | "calibratorNode"
+    | "n8nRouterNode"
+    | "rejectNode";
   status: "passed" | "retry" | "failed";
   latencyMs: number;
   summary: string;
@@ -180,3 +187,72 @@ export const GeneratedPuzzleSchema = z.object({
   visualSpec: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 export type GeneratedPuzzle = z.infer<typeof GeneratedPuzzleSchema>;
+
+/**
+ * Compile-time & runtime blind solver input projection.
+ * Structurally omits canonicalAnswerIndex, explanationTr, and explanationEn.
+ */
+export type BlindPuzzlePayload = Pick<
+  GeneratedPuzzle,
+  "stemTr" | "stemEn" | "optionsTr" | "optionsEn" | "visualSpec"
+>;
+
+export interface DraftRepairDiffItem {
+  field: string;
+  before: string;
+  after: string;
+}
+
+export interface BlindVerificationArtifact {
+  blindInput: BlindPuzzlePayload;
+  redactedFields: ["canonicalAnswerIndex", "explanationTr", "explanationEn"];
+  blindPayloadSha256: string;
+  solvedIndexTr: number;
+  solvedIndexEn: number;
+  reasoning: string;
+  ambiguityFound: boolean;
+  confidencePct: number;
+  judgeMatchedKey: boolean;
+  critique: string | null;
+}
+
+export interface DraftAttemptRecord {
+  attempt: number;
+  draft: Pick<
+    GeneratedPuzzle,
+    "stemTr" | "stemEn" | "optionsTr" | "optionsEn" | "canonicalAnswerIndex"
+  >;
+  verification: BlindVerificationArtifact;
+  repairDiffs: DraftRepairDiffItem[];
+}
+
+export type N8nRoutingStatus =
+  | "local_only"
+  | "queued"
+  | "delivered"
+  | "webhook_failed"
+  | "approved_n8n"
+  | "rejected_n8n"
+  | "approved_studio"
+  | "rejected_studio";
+
+export type DecisionSource = "studio_ui" | "n8n_callback";
+
+export interface HumanInterruptEnvelope {
+  action: "publish_puzzle";
+  questionId: string;
+  workflowRunId: string;
+  holds: string[];
+  allowAccept: boolean;
+  allowEdit: boolean;
+  allowReject: boolean;
+}
+
+export interface N8nRoutingInfo {
+  status: N8nRoutingStatus;
+  executionId: string | null;
+  resumeUrl: string | null;
+  dispatchedAt: string | null;
+  lastError: string | null;
+  signature?: string;
+}

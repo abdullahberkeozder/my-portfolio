@@ -10,12 +10,19 @@ import { authMiddleware, requireRole } from "../middleware/auth.js";
 const UuidSchema = z.string().uuid();
 import { runPuzzleGenerationGraph } from "../ai/puzzleGraph.js";
 import { generateSocraticHint } from "../ai/socraticHint.js";
+import { dispatchVerifiedDraftToN8n, verifyN8nSignature } from "../services/n8nDispatcher.js";
 
 const GenerateQuestionSchema = z.object({
   category: CognitiveCategorySchema,
   targetDifficulty: z.number().int().min(800).max(2200).default(1300),
   simulateRetry: z.boolean().optional().default(true),
   interactiveMode: z.boolean().optional().default(false),
+});
+
+const N8nDecisionSchema = z.object({
+  decision: z.enum(["approve", "reject"]),
+  editorNote: z.string().max(400).optional(),
+  n8nExecutionId: z.string().max(120).optional(),
 });
 
 const HintRequestSchema = z.object({
@@ -131,10 +138,67 @@ agentRouter.post("/generate-question", async (req, res, next) => {
     }
 
     const logStatus = graphResult.isValid ? "completed" : "rejected";
+    let traceSteps = [...graphResult.traceSteps];
+    let n8nRouting: {
+      status: string;
+      executionId: string | null;
+      resumeUrl: string | null;
+      dispatchedAt: string | null;
+      lastError: string | null;
+      signature?: string;
+    } = {
+      status: "local_only",
+      executionId: null,
+      resumeUrl: null,
+      dispatchedAt: null,
+      lastError: null,
+    };
+    let interruptEnvelope = null;
+
+    if (createdQuestionId && graphResult.finalQuestion) {
+      const fq = graphResult.finalQuestion;
+      const callbackUrl = `${req.protocol}://${req.get("host")}/api/agent/questions/${createdQuestionId}/n8n-decision`;
+      const dispatch = await dispatchVerifiedDraftToN8n({
+        questionId: createdQuestionId,
+        workflowRunId,
+        category,
+        eloRating: fq.eloRating,
+        qualityScore: fq.qualityScore,
+        retryCount: graphResult.retryCount,
+        blindPayloadHash: graphResult.blindPayloadHash,
+        stemTr: fq.stemTr,
+        stemEn: fq.stemEn,
+        verifierReasoning: graphResult.verifierSolution?.reasoning ?? "",
+        callbackUrl,
+      });
+
+      n8nRouting = {
+        status: dispatch.n8nStatus,
+        executionId: dispatch.n8nExecutionId,
+        resumeUrl: dispatch.n8nResumeUrl,
+        dispatchedAt: dispatch.n8nDispatchedAt,
+        lastError: dispatch.n8nLastError,
+        signature: dispatch.signature,
+      };
+      interruptEnvelope = dispatch.interruptEnvelope;
+      traceSteps.push({
+        node: "n8nRouterNode",
+        status: dispatch.n8nStatus === "webhook_failed" ? "failed" : "passed",
+        latencyMs: dispatch.latencyMs,
+        summary:
+          dispatch.n8nStatus === "delivered"
+            ? `Dispatched HMAC-signed HITL envelope to n8n (${dispatch.n8nExecutionId})`
+            : dispatch.n8nStatus === "local_only"
+              ? `N8N_HITL_WEBHOOK_URL unset -> prepared signed local HITL envelope (${dispatch.n8nExecutionId})`
+              : `n8n webhook dispatch failed: ${dispatch.n8nLastError ?? "unknown error"}`,
+        attempt: graphResult.retryCount + 1,
+      });
+    }
+
     await db.query(
       `INSERT INTO agent_generation_logs
-         (question_id, workflow_run_id, category, target_difficulty, model_name, retry_count, is_valid, quality_score, latency_ms, verifier_reasoning, trace_steps, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12)`,
+         (question_id, workflow_run_id, category, target_difficulty, model_name, retry_count, is_valid, quality_score, latency_ms, verifier_reasoning, trace_steps, status, draft_attempts, blind_payload_hash, n8n_status, n8n_execution_id, n8n_resume_url, n8n_dispatched_at, n8n_last_error)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13::jsonb, $14, $15, $16, $17, $18, $19)`,
       [
         createdQuestionId,
         workflowRunId,
@@ -146,8 +210,15 @@ agentRouter.post("/generate-question", async (req, res, next) => {
         graphResult.finalQuestion?.qualityScore ?? 0,
         graphResult.totalLatencyMs,
         graphResult.verifierSolution?.reasoning ?? graphResult.critique ?? "",
-        JSON.stringify(graphResult.traceSteps),
+        JSON.stringify(traceSteps),
         logStatus,
+        JSON.stringify(graphResult.draftAttempts ?? []),
+        graphResult.blindPayloadHash || null,
+        n8nRouting.status,
+        n8nRouting.executionId,
+        n8nRouting.resumeUrl,
+        n8nRouting.dispatchedAt,
+        n8nRouting.lastError,
       ]
     );
 
@@ -160,7 +231,11 @@ agentRouter.post("/generate-question", async (req, res, next) => {
       qualityScore: graphResult.finalQuestion?.qualityScore ?? 0,
       latencyMs: graphResult.totalLatencyMs,
       verifierSolution: graphResult.verifierSolution,
-      traceSteps: graphResult.traceSteps,
+      blindPayloadHash: graphResult.blindPayloadHash,
+      draftAttempts: graphResult.draftAttempts ?? [],
+      n8nRouting,
+      interruptEnvelope,
+      traceSteps,
       finalQuestion: graphResult.finalQuestion,
     });
   } catch (err) {
@@ -188,6 +263,14 @@ agentRouter.get("/runs", authMiddleware, requireRole("editor", "admin"), async (
       latency_ms: number;
       verifier_reasoning: string | null;
       trace_steps: unknown[];
+      draft_attempts: unknown[];
+      blind_payload_hash: string | null;
+      n8n_status: string;
+      n8n_execution_id: string | null;
+      n8n_resume_url: string | null;
+      n8n_dispatched_at: string | null;
+      n8n_last_error: string | null;
+      decision_source: string | null;
       status: string;
       created_at: string;
     }>("SELECT * FROM agent_generation_logs ORDER BY created_at DESC LIMIT 25");
@@ -237,6 +320,14 @@ agentRouter.get("/review-queue", authMiddleware, requireRole("editor", "admin"),
          agl.retry_count,
          agl.verifier_reasoning,
          agl.trace_steps,
+         agl.draft_attempts,
+         agl.blind_payload_hash,
+         agl.n8n_status,
+         agl.n8n_execution_id,
+         agl.n8n_resume_url,
+         agl.n8n_dispatched_at,
+         agl.n8n_last_error,
+         agl.decision_source,
          q.created_at
        FROM questions q
        JOIN question_versions qv ON qv.id = q.active_version_id
@@ -347,6 +438,276 @@ agentRouter.patch(
 );
 
 /**
+ * POST /api/agent/questions/:id/retry-n8n (Editor/Admin)
+ * Re-dispatches the HMAC-signed HITL envelope for a pending_review question to n8n.
+ */
+agentRouter.post(
+  "/questions/:id/retry-n8n",
+  authMiddleware,
+  requireRole("editor", "admin"),
+  async (req, res, next) => {
+    try {
+      const idCheck = UuidSchema.safeParse(String(req.params.id));
+      if (!idCheck.success) {
+        res.status(400).json({ error: "Invalid question ID format (expected UUID)" });
+        return;
+      }
+      const questionId = idCheck.data;
+      const db = getDb();
+
+      const rows = await db.query<{
+        id: string;
+        category: string;
+        difficulty_rating: number;
+        status: string;
+        prompt_tr: string;
+        prompt_en: string;
+        workflow_run_id: string | null;
+        quality_score: number | null;
+        retry_count: number | null;
+        blind_payload_hash: string | null;
+        verifier_reasoning: string | null;
+      }>(
+        `SELECT q.id, q.category, q.difficulty_rating, q.status,
+                qv.prompt_tr, qv.prompt_en,
+                agl.workflow_run_id, agl.quality_score, agl.retry_count,
+                agl.blind_payload_hash, agl.verifier_reasoning
+         FROM questions q
+         JOIN question_versions qv ON qv.id = q.active_version_id
+         LEFT JOIN agent_generation_logs agl ON agl.question_id = q.id
+         WHERE q.id = $1`,
+        [questionId]
+      );
+      if (rows.rows.length === 0) {
+        res.status(404).json({ error: "Question not found" });
+        return;
+      }
+      const row = rows.rows[0];
+      if (row.status !== "pending_review") {
+        res.status(409).json({ error: `Cannot re-dispatch question in status '${row.status}'` });
+        return;
+      }
+
+      const callbackUrl = `${req.protocol}://${req.get("host")}/api/agent/questions/${questionId}/n8n-decision`;
+      const dispatch = await dispatchVerifiedDraftToN8n({
+        questionId,
+        workflowRunId: row.workflow_run_id ?? `retry-${crypto.randomUUID().slice(0, 8)}`,
+        category: row.category,
+        eloRating: row.difficulty_rating,
+        qualityScore: row.quality_score ?? 85,
+        retryCount: row.retry_count ?? 0,
+        blindPayloadHash: row.blind_payload_hash ?? "",
+        stemTr: row.prompt_tr,
+        stemEn: row.prompt_en,
+        verifierReasoning: row.verifier_reasoning ?? "",
+        callbackUrl,
+      });
+
+      await db.query(
+        `UPDATE agent_generation_logs
+         SET n8n_status = $1,
+             n8n_execution_id = $2,
+             n8n_resume_url = $3,
+             n8n_dispatched_at = $4,
+             n8n_last_error = $5
+         WHERE question_id = $6`,
+        [
+          dispatch.n8nStatus,
+          dispatch.n8nExecutionId,
+          dispatch.n8nResumeUrl,
+          dispatch.n8nDispatchedAt,
+          dispatch.n8nLastError,
+          questionId,
+        ]
+      );
+
+      res.json({
+        ok: true,
+        questionId,
+        n8nRouting: {
+          status: dispatch.n8nStatus,
+          executionId: dispatch.n8nExecutionId,
+          resumeUrl: dispatch.n8nResumeUrl,
+          dispatchedAt: dispatch.n8nDispatchedAt,
+          lastError: dispatch.n8nLastError,
+          signature: dispatch.signature,
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/**
+ * Shared atomic CAS decision handler protecting against split-brain races
+ * between in-app Studio actions and asynchronous n8n editor callbacks.
+ */
+async function applyAtomicQuestionDecision(params: {
+  questionId: string;
+  targetStatus: "published" | "archived";
+  source: "studio_ui" | "n8n_callback";
+  n8nExecutionId?: string;
+}) {
+  const db = getDb();
+  const n8nTerminalStatus =
+    params.targetStatus === "published"
+      ? params.source === "n8n_callback"
+        ? "approved_n8n"
+        : "approved_studio"
+      : params.source === "n8n_callback"
+        ? "rejected_n8n"
+        : "rejected_studio";
+  const logStatus = params.targetStatus === "published" ? "published" : "rejected";
+
+  return db.withTransaction(async (tx) => {
+    const cas = await tx.query<{ id: string; status: string }>(
+      "UPDATE questions SET status = $2, updated_at = NOW() WHERE id = $1 AND status = 'pending_review' RETURNING id, status",
+      [params.questionId, params.targetStatus]
+    );
+
+    if (cas.rows.length > 0) {
+      await tx.query(
+        `UPDATE agent_generation_logs
+         SET status = $1,
+             n8n_status = $2,
+             decision_source = $3,
+             n8n_execution_id = COALESCE($4, n8n_execution_id)
+         WHERE question_id = $5`,
+        [logStatus, n8nTerminalStatus, params.source, params.n8nExecutionId ?? null, params.questionId]
+      );
+      const countRes = await tx.query<{ count: string }>(
+        "SELECT COUNT(*)::text AS count FROM questions WHERE status = 'published'"
+      );
+      return {
+        outcome: "applied" as const,
+        status: cas.rows[0].status,
+        n8nStatus: n8nTerminalStatus,
+        decisionSource: params.source,
+        publishedQuestions: Number(countRes.rows[0]?.count ?? 0),
+      };
+    }
+
+    const existing = await tx.query<{
+      status: string;
+      n8n_status: string | null;
+      decision_source: string | null;
+    }>(
+      `SELECT q.status, agl.n8n_status, agl.decision_source
+       FROM questions q
+       LEFT JOIN agent_generation_logs agl ON agl.question_id = q.id
+       WHERE q.id = $1`,
+      [params.questionId]
+    );
+    if (existing.rows.length === 0) {
+      return { outcome: "not_found" as const };
+    }
+    const row = existing.rows[0];
+    if (row.status === params.targetStatus) {
+      return {
+        outcome: "idempotent" as const,
+        status: row.status,
+        n8nStatus: row.n8n_status,
+        decisionSource: row.decision_source,
+      };
+    }
+    return {
+      outcome: "conflict" as const,
+      currentStatus: row.status,
+      n8nStatus: row.n8n_status,
+      decisionSource: row.decision_source,
+    };
+  });
+}
+
+/**
+ * POST /api/agent/questions/:id/n8n-decision
+ * Bidirectional n8n editor callback (accepts X-N8N-Secret, valid HMAC X-ZekaLab-Signature,
+ * or Editor/Admin demo auth for local dry-run simulation).
+ */
+agentRouter.post("/questions/:id/n8n-decision", async (req, res, next) => {
+  try {
+    const rawBody = JSON.stringify(req.body ?? {});
+    const isSecretValid = hasValidWebhookSecret(req);
+    const isSigValid = verifyN8nSignature(rawBody, req.header("x-zekalab-signature"));
+
+    if (!isSecretValid && !isSigValid) {
+      await new Promise<void>((resolve, reject) => {
+        authMiddleware(req, res, (err?: unknown) => (err ? reject(err) : resolve()));
+      });
+      if (res.headersSent) return;
+      if (!req.user || !["editor", "admin"].includes(req.user.role)) {
+        res.status(403).json({ error: "Forbidden: valid n8n secret, HMAC signature, or editor/admin role required" });
+        return;
+      }
+    }
+
+    const idCheck = UuidSchema.safeParse(String(req.params.id));
+    if (!idCheck.success) {
+      res.status(400).json({ error: "Invalid question ID format (expected UUID)" });
+      return;
+    }
+    const parsed = N8nDecisionSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid n8n decision payload", details: parsed.error.flatten() });
+      return;
+    }
+
+    const questionId = idCheck.data;
+    const targetStatus = parsed.data.decision === "approve" ? "published" : "archived";
+    const result = await applyAtomicQuestionDecision({
+      questionId,
+      targetStatus,
+      source: "n8n_callback",
+      n8nExecutionId: parsed.data.n8nExecutionId,
+    });
+
+    if (result.outcome === "not_found") {
+      res.status(404).json({ error: "Question not found" });
+      return;
+    }
+    if (result.outcome === "conflict") {
+      res.status(409).json({
+        error: `Question already resolved as '${result.currentStatus}' via ${result.decisionSource ?? "studio_ui"}`,
+        currentStatus: result.currentStatus,
+        n8nStatus: result.n8nStatus,
+        decisionSource: result.decisionSource,
+      });
+      return;
+    }
+    if (result.outcome === "idempotent") {
+      res.json({
+        ok: true,
+        idempotent: true,
+        questionId,
+        status: result.status,
+        n8nStatus: result.n8nStatus,
+        decisionSource: result.decisionSource,
+      });
+      return;
+    }
+
+    if (targetStatus === "published") {
+      await firebaseProjection.updatePublicStats({
+        publishedQuestions: result.publishedQuestions,
+        updatedAt: new Date().toISOString(),
+      });
+    }
+
+    res.json({
+      ok: true,
+      idempotent: false,
+      questionId,
+      status: result.status,
+      n8nStatus: result.n8nStatus,
+      decisionSource: result.decisionSource,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
  * POST /api/agent/questions/:id/publish
  * HITL Approve & Publish (callable from Editor UI OR n8n Wait-resume webhook).
  */
@@ -370,35 +731,43 @@ agentRouter.post("/questions/:id/publish", async (req, res, next) => {
       return;
     }
     const questionId = idCheck.data;
-    const db = getDb();
-
-    const updated = await db.withTransaction(async (tx) => {
-      const qRes = await tx.query<{ id: string; status: string }>(
-        "UPDATE questions SET status = 'published', updated_at = NOW() WHERE id = $1 RETURNING id, status",
-        [questionId]
-      );
-      if (qRes.rows.length === 0) return null;
-
-      await tx.query("UPDATE agent_generation_logs SET status = 'published' WHERE question_id = $1", [
-        questionId,
-      ]);
-      const countRes = await tx.query<{ count: string }>(
-        "SELECT COUNT(*)::text AS count FROM questions WHERE status = 'published'"
-      );
-      return { ...qRes.rows[0], publishedQuestions: Number(countRes.rows[0]?.count ?? 0) };
+    const result = await applyAtomicQuestionDecision({
+      questionId,
+      targetStatus: "published",
+      source: isWebhook ? "n8n_callback" : "studio_ui",
     });
 
-    if (!updated) {
+    if (result.outcome === "not_found") {
       res.status(404).json({ error: "Question not found" });
+      return;
+    }
+    if (result.outcome === "conflict") {
+      res.status(409).json({
+        error: `Question already resolved as '${result.currentStatus}' via ${result.decisionSource ?? "n8n_callback"}`,
+        currentStatus: result.currentStatus,
+        n8nStatus: result.n8nStatus,
+        decisionSource: result.decisionSource,
+      });
+      return;
+    }
+    if (result.outcome === "idempotent") {
+      res.json({ ok: true, idempotent: true, questionId, status: result.status, n8nStatus: result.n8nStatus });
       return;
     }
 
     await firebaseProjection.updatePublicStats({
-      publishedQuestions: updated.publishedQuestions,
+      publishedQuestions: result.publishedQuestions,
       updatedAt: new Date().toISOString(),
     });
 
-    res.json({ ok: true, questionId: updated.id, status: updated.status });
+    res.json({
+      ok: true,
+      idempotent: false,
+      questionId,
+      status: result.status,
+      n8nStatus: result.n8nStatus,
+      decisionSource: result.decisionSource,
+    });
   } catch (err) {
     next(err);
   }
@@ -413,25 +782,38 @@ agentRouter.post(
   requireRole("editor", "admin"),
   async (req, res, next) => {
     try {
-    const idCheck = UuidSchema.safeParse(String(req.params.id));
-    if (!idCheck.success) {
-      res.status(400).json({ error: "Invalid question ID format (expected UUID)" });
-      return;
-    }
-    const questionId = idCheck.data;
-      const db = getDb();
-      const qRes = await db.query<{ id: string }>(
-        "UPDATE questions SET status = 'archived', updated_at = NOW() WHERE id = $1 RETURNING id",
-        [questionId]
-      );
-      if (qRes.rows.length === 0) {
+      const idCheck = UuidSchema.safeParse(String(req.params.id));
+      if (!idCheck.success) {
+        res.status(400).json({ error: "Invalid question ID format (expected UUID)" });
+        return;
+      }
+      const questionId = idCheck.data;
+      const result = await applyAtomicQuestionDecision({
+        questionId,
+        targetStatus: "archived",
+        source: "studio_ui",
+      });
+      if (result.outcome === "not_found") {
         res.status(404).json({ error: "Question not found" });
         return;
       }
-      await db.query("UPDATE agent_generation_logs SET status = 'rejected' WHERE question_id = $1", [
+      if (result.outcome === "conflict") {
+        res.status(409).json({
+          error: `Question already resolved as '${result.currentStatus}' via ${result.decisionSource ?? "n8n_callback"}`,
+          currentStatus: result.currentStatus,
+          n8nStatus: result.n8nStatus,
+          decisionSource: result.decisionSource,
+        });
+        return;
+      }
+      res.json({
+        ok: true,
+        idempotent: result.outcome === "idempotent",
         questionId,
-      ]);
-      res.json({ ok: true, questionId, status: "archived" });
+        status: result.status,
+        n8nStatus: result.n8nStatus,
+        decisionSource: result.decisionSource,
+      });
     } catch (err) {
       next(err);
     }

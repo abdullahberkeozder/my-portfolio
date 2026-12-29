@@ -113,7 +113,12 @@ export async function initDatabase(): Promise<DbClient> {
     );
   `);
 
-  const migrationFiles = ["001_init.sql", "002_seed.sql", "003_procedural_source.sql"];
+  const migrationFiles = [
+    "001_init.sql",
+    "002_seed.sql",
+    "003_procedural_source.sql",
+    "004_langgraph_n8n_hitl.sql",
+  ];
   for (const filename of migrationFiles) {
     const check = await dbInstance.query<{ filename: string }>(
       "SELECT filename FROM schema_migrations WHERE filename = $1",

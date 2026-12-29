@@ -46,7 +46,7 @@ ZekaLab is a **bilingual (`TR` / `EN`)**, **Light/Dark** workspace with a persis
 | **Arena** *(Interactive Quiz Stage)* | `player` | **Daily Quests & Active Streak Strip** (`5 Soru`, `3× Seri`, `1 Uzamsal/Raven`), split editorial hero with symmetric **2×2 pillar grid** + full-width Adaptive bar, **4-Domain Interactive Lab** (**`Raven 3×3`** \| **`Ordering Lab`** \| **`Function Machine`** \| **`Analogy Bridge`**), **direct-manipulation Raven hover ghost preview**, segmented pill progress bar, circular SVG countdown ring (`≤15s` amber, `≤8s` crimson), zero-reflow shadow-driven 3D answer cards (`[1]–[4]`), **Socratic Hint** callouts, **Web Audio procedural synth**, HiDPI **Canvas confetti**, and **Session Review Adaptive Difficulty & Elo Curve** (`ComposedChart`). |
 | **Analytics** *(Cognitive Domain Mastery)* | `player` | Composite **Zeka Index (Elo)** hero ring, **28-Day Cognitive Activity Heatmap** (PostgreSQL `generate_series` + Gaps-and-Islands streak CTE with interactive hover/focus details), strongest vs. focus domain insight, 4 color-coded cognitive pillar cards (**Logic**, **Numeric**, **Verbal**, **Spatial**) driven by PostgreSQL `PERCENT_RANK` & `DENSE_RANK`, Recharts **4-Axis Cognitive Radar**, pre-attentive semantic-colored **Elo Progression AreaChart**, and **shimmer skeleton loaders**. |
 | **Leaderboard** *(Live Standings)* | Public | **Top-3 Podium** (`2nd | 1st Gold Crown | 3rd`) seeded with realistic session/accuracy telemetry, instant player search, tier filter chips (**`GM`** / **`FM`** / **`CM`** / **`CL`**), monogram avatars with live indicator, accuracy bars, **shimmer skeleton rows**, and `onSnapshot` live Firestore sync with automatic PostgreSQL fallback. |
-| **AI Studio** *(Neuro-Symbolic LangGraph & HITL Ops)* | `editor` / `admin` | 4-card telemetry strip, **Neuro-Symbolic `ordering_slots` toggle** (`4! = 24` formal permutation uniqueness proof in `verifierNode`), flat **Linear primary CTA**, dynamic **interactive StateGraph node diagram**, proportional **latency waterfall trace timeline**, expandable **Raw JSON Trace** viewer, **HITL ApprovalGate** cards with **live playable `InteractiveOrderingBoard` preview** (`1/24 Formal Verified`) & accessible **TR/EN Draft Editor Modal**, and Linear-style **stacked toast notifications**. |
+| **AI Studio** *(Neuro-Symbolic LangGraph & HITL Ops)* | `editor` / `admin` | Built with **MUI v7 + Atomic Design** (`zekaTheme.ts`, `atoms/`, `molecules/`, `organisms/`, `templates/` via `StyledEngineProvider injectFirst` alongside Tailwind v4). Features a 4-card telemetry strip, **Neuro-Symbolic `ordering_slots` toggle** (`4! = 24` formal permutation uniqueness proof), dynamic **5-node StateGraph diagram**, **`TraceInspectorDrawer`** (`Blind Contract`, `Repair Diff`, `n8n & JSON` tabs), **HITL ApprovalGate** cards with live playable **`motion/react` `useId()` layout-spring `InteractiveOrderingBoard`** preview (`1/24 Formal Verified`), accessible **TR/EN Draft Editor Modal**, and stacked toast notifications. |
 
 ### Visual Gallery
 
@@ -80,6 +80,9 @@ ZekaLab is a **bilingual (`TR` / `EN`)**, **Light/Dark** workspace with a persis
 #### Neuro-Symbolic AI Studio — Formal 1/24 Uniqueness Proof & Playable HITL Board
 ![ZekaLab Neuro-Symbolic Studio](./docs/screenshots/studio-neuro-symbolic-dark.png)
 
+#### Blind Proof & Repair Diff Inspector Drawer (Dark Mode)
+![ZekaLab Blind Proof Drawer](./docs/screenshots/studio-drawer-blind-proof-dark.png)
+
 #### Command Palette (Dark Mode) — Raycast-Grade Keyboard Navigation & Toasts
 ![ZekaLab Command Palette Dark Mode](./docs/screenshots/command-palette-dark.png)
 
@@ -105,7 +108,7 @@ flowchart LR
     FS["Cloud Firestore\n(Read-Only onSnapshot\nLeaderboards & Live Sessions)"]
     API["Node.js + Express API\n(RBAC, Anti-Cheat, Glicko-2)"]
     PG["PostgreSQL 16\n(System of Record:\nACID TX & Window SQL)"]
-    LG["LangGraph StateGraph\n(Generator -> Blind Verifier\n-> Calibrator & Socratic Hint)"]
+    LG["LangGraph StateGraph\n(Generator -> Blind Solver -> Judge\n-> Calibrator -> n8n Router)"]
     N8N["n8n Workflows\n(HITL Publish & Weekly Digest)"]
 
     UI -->|Login| Auth
@@ -143,18 +146,22 @@ flowchart LR
 ```mermaid
 flowchart LR
     S((START)) --> G["generatorNode\n(Zod Structured TR/EN Puzzle)"]
-    G --> V["verifierNode\n(Blind Independent Solver)"]
-    V -->|"isValid == true"| C["calibratorNode\n(Elo & Quality Score)"]
-    V -->|"!isValid && retry < 3\n(with critique)"| G
-    V -->|"!isValid && retry >= 3"| R["rejectNode\n(Log Telemetry)"]
-    C --> E((END))
+    G --> B["blindSolverNode\n(BlindPuzzlePayload Redaction)"]
+    B --> J["judgeNode\n(Verdict & Critique)"]
+    J -->|"isValid == true"| C["calibratorNode\n(Elo & Quality Score)"]
+    J -->|"!isValid && retry < 3\n(with critique)"| G
+    J -->|"!isValid && retry >= 3"| R["rejectNode\n(Log Telemetry)"]
+    C --> N["n8nRouterNode\n(HMAC-SHA256 HITL Envelope)"]
+    N --> E((END))
     R --> E
 ```
 
-1. **`generatorNode`:** Produces a bilingual (`tr`/`en`) puzzle validated by Zod (`GeneratedPuzzleSchema`), accepting prior verifier critique on retries.
-2. **`verifierNode` (Blind):** Receives **only** `stem` and `options`—never `canonicalAnswerIndex` or `explanation`. Solves independently and flags ambiguity or answer mismatch.
-3. **Conditional Loop:** Routes back to `generatorNode` with critique if `!isValid && retryCount < 3`, otherwise proceeds to `calibratorNode` (assigns Elo & quality score) or `rejectNode`.
-4. **Provider & Cost Guardrails:** Supports `gemini-2.5-flash` or `gpt-4o-mini` with `15_000ms` timeout (`AbortSignal.timeout`), markdown JSON fence stripping, `recursionLimit: 10`, and zero-credit deterministic `AI_MODE=mock`.
+1. **`generatorNode`:** Produces a bilingual (`tr`/`en`) puzzle validated by Zod (`GeneratedPuzzleSchema`), accepting prior judge critique on retries.
+2. **`blindSolverNode` (Blind):** Receives a compile-time/runtime redacted **`BlindPuzzlePayload`** (`[REDACTED: canonicalAnswerIndex]`, `[REDACTED: explanationTr]`, `[REDACTED: explanationEn]`) sealed with a **SHA-256 fingerprint**, solving independently with zero answer-key leakage.
+3. **`judgeNode`:** Compares the blind solver's derivation against the canonical answer, emits structured critiques, and routes back to `generatorNode` (`!isValid && retryCount < 3`) or forward to `calibratorNode` / `rejectNode`.
+4. **`calibratorNode` & `n8nRouterNode`:** Assigns calibrated Elo & quality score, then dispatches an **HMAC-SHA256 signed HITL envelope** to n8n. Bidirectional n8n editor callbacks use **atomic CAS (`409 Conflict`)** protection against concurrent review decisions.
+5. **`TraceInspectorDrawer`:** Surfaces the full execution proof inside AI Studio across three tabs — **`Blind Contract`**, **`Repair Diff`**, and **`n8n & JSON`**.
+6. **Provider & Cost Guardrails:** Supports `gemini-2.5-flash` or `gpt-4o-mini` with `15_000ms` timeout (`AbortSignal.timeout`), markdown JSON fence stripping, `recursionLimit: 10`, and zero-credit deterministic `AI_MODE=mock`.
 
 ### Socratic Hint Agent ([`socraticHint.ts`](./apps/api/src/ai/socraticHint.ts))
 * **Level 1:** Strategy nudge identifying the cognitive invariant without referencing options.
@@ -214,6 +221,8 @@ WHERE user_id = $1;
 | `PATCH` | `/api/agent/questions/:id` | `editor` / `admin` | Edits `pending_review`/`draft` TR/EN stems, options, canonical index & Elo |
 | `POST` | `/api/agent/questions/:id/publish` | `editor`/`admin` or `X-N8N-Secret` | Publishes draft + syncs Firestore `public_stats/summary` |
 | `POST` | `/api/agent/questions/:id/reject` | `editor` / `admin` | Archives draft & updates generation log status |
+| `POST` | `/api/agent/questions/:id/retry-n8n` | `editor` / `admin` | Re-dispatches the HMAC-signed HITL envelope to n8n |
+| `POST` | `/api/agent/questions/:id/n8n-decision` | `X-N8N-Secret` / HMAC / `editor` | Bidirectional n8n editor callback with atomic CAS `409` protection |
 | `POST` | `/api/agent/sessions/:id/hint` | Owner + UUID | Progressive Socratic Hint (`L1`/`L2`, `409` on `L3+`, leak-guarded) |
 
 ---
@@ -229,22 +238,24 @@ Measured on **20,000 synthetic `elo_history` rows** executing `DISTINCT ON + DEN
 | **With `idx_elo_user_cat_time (user_id, category, recorded_at DESC)`** | **`1.04 ms`** | **`3.76×`** |
 
 ### 2. Frontend Production Bundle (`npm run build`, Vite 6.4)
-Route-based `React.lazy` splitting isolates Recharts & Firebase so the Arena & AI Studio chunks stay fast:
+Route-based `React.lazy` splitting isolates Recharts, MUI v7 Studio, and Firebase so each view stays fast:
 
 | Chunk | Raw | Gzip |
 | :--- | :---: | :---: |
-| `ArenaView` | `29.05 kB` | **`8.06 kB`** |
-| `StudioView` | `43.01 kB` | **`9.91 kB`** |
-| `index.css` *(Tailwind v4 + tokens)* | `98.69 kB` | **`15.08 kB`** |
-| `index.js` *(App shell + Query)* | `289.82 kB` | **`89.87 kB`** |
-| `LeaderboardView` *(includes Firebase SDK)* | `358.52 kB` | **`90.49 kB`** |
-| `AnalyticsView` *(includes Recharts)* | `454.70 kB` | **`120.88 kB`** |
+| `AnalyticsView` | `43.61 kB` | **`11.48 kB`** |
+| `ArenaView` | `72.24 kB` | **`20.52 kB`** |
+| `index.css` *(Tailwind v4 + tokens)* | `90.62 kB` | **`14.85 kB`** |
+| `InteractiveOrderingBoard` *(`motion/react`)* | `133.34 kB` | **`43.99 kB`** |
+| `StudioView` *(MUI v7 + Atomic Design)* | `252.26 kB` | **`74.56 kB`** |
+| `LeaderboardView` *(includes Firebase SDK)* | `353.44 kB` | **`89.34 kB`** |
+| `index.js` *(App shell + Query)* | `399.71 kB` | **`126.95 kB`** |
+| `generateCategoricalChart` *(Recharts)* | `409.88 kB` | **`112.24 kB`** |
 
 ### 3. Automated Quality Suites & CI
-* **Vitest + Supertest (`npm run test:api`):** **16/16 passing** across 3 suites (`app.test.ts`, `phase2.test.ts`, `phase3.test.ts`) — covers migrations/rollbacks, RBAC `403`, JSON `404`, anti-spoiler checks, replay `409`, anomaly flagging `<400ms`, session refresh recovery, Glicko-2 updates, SQL window functions, LangGraph self-heal retry traces, HITL draft editing (`PATCH` `200`/`403`/`400`/`409`), EN/TR Socratic leak guardrails, and n8n JSON schema checks.
+* **Vitest + Supertest (`npm run test:api`):** **25/25 passing** across 5 suites (`app.test.ts`, `phase2.test.ts`, `phase3.test.ts`, `procedural.test.ts`, `langgraph_n8n.test.ts`) — covers migrations/rollbacks, RBAC `403`, JSON `404`, anti-spoiler checks, replay `409`, anomaly flagging `<400ms`, session refresh recovery, Glicko-2 updates, SQL window functions, 200-seed procedural stress tests, LangGraph self-heal retry traces, HMAC-SHA256 n8n callbacks with atomic CAS `409`, HITL draft editing (`PATCH` `200`/`403`/`400`/`409`), EN/TR Socratic leak guardrails, and n8n JSON schema checks.
 * **TypeScript (`npm run typecheck`):** **0 errors** across `@zekalab/shared`, `@zekalab/api`, and `@zekalab/web`.
 * **Firestore Security Rules (`npm run test:rules`):** [`firebase/firestore.rules.test.ts`](./firebase/firestore.rules.test.ts) using `@firebase/rules-unit-testing`.
-* **Playwright E2E (`npm run test:e2e`):** [`tests/e2e/zekalab.spec.ts`](./tests/e2e/zekalab.spec.ts) — **1/1 passing (`15.3s`)** verifying keyboard-first play (`H / 1 / Enter`), anti-spoiler network interception, Analytics `PERCENT_RANK`, Leaderboard table, and AI Studio HITL Draft Editor Modal + publish flow while capturing the screenshots above.
+* **Playwright E2E (`npm run test:e2e`):** [`tests/e2e/zekalab.spec.ts`](./tests/e2e/zekalab.spec.ts) — **5/5 passing** (covering anti-spoiler `waitForResponse` verification, `TraceInspectorDrawer` `[REDACTED: canonicalAnswerIndex]` proof, HITL edit/publish, Command Palette, Infinite Procedural mode, Session Review curve, and Simulate n8n Approval callback).
 * **k6 Load Test:** [`benchmarks/k6-session-load.js`](./benchmarks/k6-session-load.js) (`100 VUs`, `p(95) < 60ms` threshold).
 * **GitHub Actions CI:** [`zekalab-ci.yml`](../.github/workflows/zekalab-ci.yml) runs `build`, `test:api`, and `bench:sql` on changes under `zekalab/**`.
 

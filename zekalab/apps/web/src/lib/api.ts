@@ -4,14 +4,31 @@ import type {
   CognitiveCategory,
   DailyActivityDay,
   DailyQuest,
+  DecisionSource,
+  DraftAttemptRecord,
+  HumanInterruptEnvelope,
   LeaderboardEntry,
   Locale,
+  N8nRoutingInfo,
+  N8nRoutingStatus,
   PublicQuestionPayload,
   SessionQuestionReviewItem,
   UserRole,
 } from "@zekalab/shared";
 
 const API_BASE = import.meta.env.VITE_API_URL ?? "";
+
+export class ApiError extends Error {
+  status: number;
+  data?: unknown;
+
+  constructor(message: string, status: number, data?: unknown) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.data = data;
+  }
+}
 
 async function apiFetch<T>(path: string, role: UserRole, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -25,9 +42,61 @@ async function apiFetch<T>(path: string, role: UserRole, init?: RequestInit): Pr
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error((data as { error?: string }).error ?? `Request failed (${res.status})`);
+    throw new ApiError(
+      (data as { error?: string }).error ?? `Request failed (${res.status})`,
+      res.status,
+      data
+    );
   }
   return data as T;
+}
+
+export interface ReviewQueueItem {
+  question_id: string;
+  category: CognitiveCategory;
+  difficulty_rating: number;
+  prompt_tr: string;
+  prompt_en: string;
+  options_tr: string[];
+  options_en: string[];
+  correct_option_index: number;
+  explanation_tr: string;
+  explanation_en: string;
+  workflow_run_id?: string | null;
+  quality_score: number;
+  retry_count: number;
+  verifier_reasoning: string;
+  trace_steps: AgentTraceStep[];
+  draft_attempts?: DraftAttemptRecord[];
+  blind_payload_hash?: string | null;
+  n8n_status?: N8nRoutingStatus | null;
+  n8n_execution_id?: string | null;
+  n8n_resume_url?: string | null;
+  n8n_dispatched_at?: string | null;
+  n8n_last_error?: string | null;
+  decision_source?: DecisionSource | null;
+  visual_spec?: Record<string, unknown> | null;
+}
+
+export interface AgentRunRecord {
+  id: string;
+  workflow_run_id: string;
+  category: string;
+  model_name: string;
+  retry_count: number;
+  is_valid: boolean;
+  quality_score: number;
+  latency_ms: number;
+  status: string;
+  trace_steps: AgentTraceStep[];
+  draft_attempts?: DraftAttemptRecord[];
+  blind_payload_hash?: string | null;
+  n8n_status?: N8nRoutingStatus | null;
+  n8n_execution_id?: string | null;
+  n8n_resume_url?: string | null;
+  n8n_dispatched_at?: string | null;
+  n8n_last_error?: string | null;
+  decision_source?: DecisionSource | null;
 }
 
 export const api = {
@@ -148,46 +217,45 @@ export const api = {
       qualityScore: number;
       latencyMs: number;
       verifierSolution: { solvedIndex: number; reasoning: string; confidencePct: number } | null;
+      blindPayloadHash?: string;
+      draftAttempts?: DraftAttemptRecord[];
+      n8nRouting?: N8nRoutingInfo;
+      interruptEnvelope?: HumanInterruptEnvelope | null;
       traceSteps: AgentTraceStep[];
     }>("/api/agent/generate-question", role, { method: "POST", body: JSON.stringify(payload) }),
 
   getReviewQueue: (role: UserRole) =>
-    apiFetch<{
-      items: Array<{
-        question_id: string;
-        category: CognitiveCategory;
-        difficulty_rating: number;
-        prompt_tr: string;
-        prompt_en: string;
-        options_tr: string[];
-        options_en: string[];
-        correct_option_index: number;
-        explanation_tr: string;
-        explanation_en: string;
-        quality_score: number;
-        retry_count: number;
-        verifier_reasoning: string;
-        trace_steps: AgentTraceStep[];
-        visual_spec?: Record<string, unknown> | null;
-      }>;
-    }>("/api/agent/review-queue", role),
+    apiFetch<{ items: ReviewQueueItem[] }>("/api/agent/review-queue", role),
 
   getAgentRuns: (role: UserRole) =>
     apiFetch<{
       summary: { totalRuns: number; validRuns: number; validityRatePct: number; selfHealedCount: number };
-      runs: Array<{
-        id: string;
-        workflow_run_id: string;
-        category: string;
-        model_name: string;
-        retry_count: number;
-        is_valid: boolean;
-        quality_score: number;
-        latency_ms: number;
-        status: string;
-        trace_steps: AgentTraceStep[];
-      }>;
+      runs: AgentRunRecord[];
     }>("/api/agent/runs", role),
+
+  retryN8nDispatch: (role: UserRole, questionId: string) =>
+    apiFetch<{ ok: boolean; questionId: string; n8nRouting: N8nRoutingInfo }>(
+      `/api/agent/questions/${questionId}/retry-n8n`,
+      role,
+      { method: "POST" }
+    ),
+
+  submitN8nDecision: (
+    role: UserRole,
+    questionId: string,
+    payload: { decision: "approve" | "reject"; editorNote?: string; n8nExecutionId?: string }
+  ) =>
+    apiFetch<{
+      ok: boolean;
+      idempotent: boolean;
+      questionId: string;
+      status: string;
+      n8nStatus: N8nRoutingStatus;
+      decisionSource: DecisionSource;
+    }>(`/api/agent/questions/${questionId}/n8n-decision`, role, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 
   publishQuestion: (role: UserRole, questionId: string) =>
     apiFetch<{ ok: boolean; status: string }>(`/api/agent/questions/${questionId}/publish`, role, {

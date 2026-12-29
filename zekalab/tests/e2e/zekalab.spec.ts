@@ -12,14 +12,6 @@ test.describe("ZekaLab Critical E2E Journey & Visual Capture", () => {
   }) => {
     fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true });
 
-    // 1. Intercept /api/sessions/start to verify zero answer-key leakage
-    let startPayload: { questions?: Array<Record<string, unknown>> } | null = null;
-    page.on("response", async (res) => {
-      if (res.url().includes("/api/sessions/start") && res.status() === 201) {
-        startPayload = await res.json();
-      }
-    });
-
     await page.goto("/");
     await expect(page.getByText("ZekaLab").first()).toBeVisible();
     await expect(page.getByLabel(/Günlük Görevler|Daily Quests/i)).toBeVisible();
@@ -63,12 +55,16 @@ test.describe("ZekaLab Critical E2E Journey & Visual Capture", () => {
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "analogy-bridge-light.png") });
 
-    // 2. Start Adaptive Session
+    // 2. Start Adaptive Session (verify zero answer-key leakage deterministically)
+    const startResponsePromise = page.waitForResponse(
+      (res) => res.url().includes("/api/sessions/start") && res.status() === 201
+    );
     await page.getByRole("button", { name: /Adaptif Oturumu Başlat|Start Adaptive Session/i }).click();
+    const startResponse = await startResponsePromise;
+    const startPayload = (await startResponse.json()) as { questions?: Array<Record<string, unknown>> };
     await expect(page.getByText("1 / 5")).toBeVisible();
 
-    expect(startPayload).not.toBeNull();
-    for (const q of startPayload!.questions ?? []) {
+    for (const q of startPayload.questions ?? []) {
       expect(q).not.toHaveProperty("correctOptionIndex");
       expect(q).not.toHaveProperty("explanation");
     }
@@ -107,6 +103,15 @@ test.describe("ZekaLab Critical E2E Journey & Visual Capture", () => {
     await page.waitForTimeout(350);
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "studio-langgraph-dark.png") });
 
+    // 6b. Inspect Blind Proof & Repair Diff Drawer
+    await page.getByRole("button", { name: /Kör Kanıt & Diff|Inspect Blind Proof/i }).first().click();
+    await expect(page.getByText("[REDACTED: canonicalAnswerIndex]").first()).toBeVisible();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "studio-drawer-blind-proof-dark.png") });
+    await page.getByRole("tab", { name: /Onarım Diff|Repair Diff/i }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByText("[REDACTED: canonicalAnswerIndex]")).toBeHidden();
+
     // 7. Test HITL Draft Editor Modal (keyboard isolation, Edit -> Save Changes -> Toast -> Publish)
     await page.getByRole("button", { name: /Düzenle|Edit Draft/i }).first().click();
     const dialog = page.getByRole("dialog");
@@ -131,7 +136,7 @@ test.describe("ZekaLab Critical E2E Journey & Visual Capture", () => {
     await page.getByRole("switch", { name: /Neuro-Symbolic/i }).click();
     await page.getByRole("switch", { name: /1\. Turda Belirsizlik|Simulate 1st-Pass/i }).click();
     await page.getByRole("button", { name: /LangGraph ile Soru Üret|Generate Puzzle via LangGraph/i }).click();
-    await expect(page.getByText("1/24 Formal Verified")).toBeVisible();
+    await expect(page.getByText("1/24 Formal Verified").first()).toBeVisible();
     await expect(
       page.locator("p").filter({ hasText: /Neuro-Symbolic solver proved unique solution/i }).first()
     ).toBeVisible();
@@ -226,5 +231,35 @@ test.describe("ZekaLab Critical E2E Journey & Visual Capture", () => {
     await expect(page.getByText(/Oturum İncelemesi|Session Review/i)).toBeVisible();
     await page.waitForTimeout(650);
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "session-review-light.png"), fullPage: true });
+  });
+
+  test("AI Studio Simulate n8n Approval resolves pending draft via n8n callback", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByText("ZekaLab").first()).toBeVisible();
+
+    await page.getByLabel("Demo Role").selectOption("editor");
+    await page.getByRole("button", { name: /AI Stüdyo|AI Studio/i }).click();
+    await page.getByRole("button", { name: /LangGraph ile Soru Üret|Generate Puzzle via LangGraph/i }).click();
+
+    const simulateBtn = page.getByRole("button", { name: /n8n Onay Simüle Et|Simulate n8n Approval/i }).first();
+    await expect(simulateBtn).toBeVisible();
+
+    const decisionPromise = page.waitForResponse(
+      (res) => /\/api\/agent\/questions\/.+\/n8n-decision/.test(res.url()) && res.status() === 200
+    );
+    await simulateBtn.click();
+    const decisionResponse = await decisionPromise;
+    const decisionPayload = (await decisionResponse.json()) as {
+      ok?: boolean;
+      n8nStatus?: string;
+      decisionSource?: string;
+    };
+
+    expect(decisionPayload.ok).toBe(true);
+    expect(decisionPayload.n8nStatus).toBe("approved_n8n");
+    expect(decisionPayload.decisionSource).toBe("n8n_callback");
+
+    await expect(page.getByRole("status").first()).toBeVisible();
+    await expect(page.getByText(/n8n Onaylı|Approved via n8n/i).first()).toBeVisible();
   });
 });

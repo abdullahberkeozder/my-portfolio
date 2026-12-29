@@ -1,5 +1,7 @@
-import React, { Suspense, lazy, useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ThemeProvider } from "@mui/material/styles";
+import { createZekaTheme } from "./theme/zekaTheme";
 import {
   Brain,
   BarChart3,
@@ -70,6 +72,7 @@ export function App() {
   };
 
   const t = UI_TEXT[locale];
+  const zekaTheme = useMemo(() => createZekaTheme(dark ? "dark" : "light"), [dark]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -127,7 +130,8 @@ export function App() {
   const user = meQuery.data?.user;
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] lg:flex">
+    <ThemeProvider theme={zekaTheme}>
+      <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] lg:flex">
       {/* Calm Desktop Sidebar Rail (Linear / shadcn restraint) */}
       <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[232px] lg:shrink-0 lg:flex-col lg:justify-between border-r border-[var(--border-hairline)] bg-[var(--bg-sidebar)] px-3.5 py-5">
         <div className="space-y-5">
@@ -352,6 +356,7 @@ export function App() {
         onToggleLocale={() => setLocale((l) => (l === "tr" ? "en" : "tr"))}
         onToggleSound={toggleSound}
       />
-    </div>
+      </div>
+    </ThemeProvider>
   );
 }

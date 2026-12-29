@@ -1,77 +1,28 @@
+import crypto from "node:crypto";
 import { Annotation, StateGraph, START, END } from "@langchain/langgraph";
+import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
+import { ChatOpenAI } from "@langchain/openai";
+import { z } from "zod";
 import {
   GeneratedPuzzleSchema,
   type AgentTraceStep,
+  type AnalogyBridgeSpec,
+  type BlindPuzzlePayload,
+  type BlindVerificationArtifact,
   type CognitiveCategory,
+  type DraftAttemptRecord,
+  type DraftRepairDiffItem,
+  type FunctionMachineSpec,
   type GeneratedPuzzle,
-  type OrderingConstraint,
   type OrderingSlotsSpec,
+  type ProceduralPuzzleOutput,
 } from "@zekalab/shared";
 import { env } from "../config/env.js";
+import { solveOrderingConstraints } from "../services/orderingSolver.js";
+import { generateProceduralPuzzle } from "../services/proceduralEngine.js";
+import type { RavenCell } from "../services/ravenGenerator.js";
 
-function permuteTokens(items: string[]): string[][] {
-  if (items.length <= 1) return [items];
-  const out: string[][] = [];
-  for (let i = 0; i < items.length; i++) {
-    const rest = [...items.slice(0, i), ...items.slice(i + 1)];
-    for (const tail of permuteTokens(rest)) {
-      out.push([items[i], ...tail]);
-    }
-  }
-  return out;
-}
-
-function matchesConstraint(order: string[], c: OrderingConstraint): boolean {
-  const tokenIdx = order.indexOf(c.token);
-  if (tokenIdx === -1) return false;
-  if (c.kind === "fixed" && typeof c.position === "number") return tokenIdx === c.position - 1;
-  if (c.kind === "not_at" && typeof c.position === "number") return tokenIdx !== c.position - 1;
-  if (c.kind === "immediately_after" && c.target) {
-    const targetIdx = order.indexOf(c.target);
-    return targetIdx !== -1 && tokenIdx === targetIdx + 1;
-  }
-  if (c.kind === "before" && c.target) {
-    const targetIdx = order.indexOf(c.target);
-    return targetIdx !== -1 && tokenIdx < targetIdx;
-  }
-  return false;
-}
-
-/**
- * Deterministic Neuro-Symbolic constraint solver for ordering_slots puzzles.
- * Enumerates all N! permutations (e.g. 4! = 24) and returns every valid assignment.
- */
-export function solveOrderingConstraints(spec: OrderingSlotsSpec): string[][] {
-  return permuteTokens(spec.tokens).filter((perm) =>
-    spec.constraints.every((c) => matchesConstraint(perm, c))
-  );
-}
-
-const MOCK_INTERACTIVE_ORDERING_PUZZLE: GeneratedPuzzle = {
-  stemTr:
-    "Dört otonom ajan (K, L, M, N) görev kuyruğunda 1'den 4'e sıralanmıştır. M 1. sıradadır. K, M'nin hemen arkasındadır. L, N'nin hemen arkasındadır. N 4. sırada değildir. 3. sırada hangi ajan yer alır?",
-  stemEn:
-    "Four autonomous agents (K, L, M, N) are queued from 1st to 4th. M is 1st. K is immediately behind M. L is immediately behind N. N is not 4th. Which agent is in 3rd place?",
-  optionsTr: ["K", "L", "N", "M"],
-  optionsEn: ["K", "L", "N", "M"],
-  canonicalAnswerIndex: 2,
-  explanationTr:
-    "M(1) ve hemen arkasında K(2) yer alır. Kalan (N, L) ikilisinde L, N'nin hemen arkasında olduğundan tekil çözüm M(1), K(2), N(3), L(4) olur. 3. sıradaki ajan N'dir.",
-  explanationEn:
-    "M(1) followed immediately by K(2) leaves slots 3–4. With L immediately behind N, the unique solution is M(1), K(2), N(3), L(4), so N is 3rd.",
-  cognitiveTags: ["ordering", "neuro-symbolic", "constraints"],
-  visualSpec: {
-    type: "ordering_slots",
-    tokens: ["K", "L", "M", "N"],
-    initialOrder: ["L", "N", "K", "M"],
-    constraints: [
-      { kind: "fixed", token: "M", position: 1, labelTr: "M 1. sırada", labelEn: "M is 1st" },
-      { kind: "immediately_after", token: "K", target: "M", labelTr: "K, M'den hemen sonra", labelEn: "K right after M" },
-      { kind: "immediately_after", token: "L", target: "N", labelTr: "L, N'den hemen sonra", labelEn: "L right after N" },
-      { kind: "not_at", token: "N", position: 4, labelTr: "N 4. sırada değil", labelEn: "N is not 4th" },
-    ],
-  },
-};
+export { solveOrderingConstraints } from "../services/orderingSolver.js";
 
 export interface VerifierSolution {
   solvedIndex: number;
@@ -85,9 +36,461 @@ export interface CalibratedPuzzle extends GeneratedPuzzle {
   qualityScore: number;
 }
 
+const SingleLocaleBlindSolveSchema = z.object({
+  solvedIndex: z.number().int().min(-1).max(3),
+  reasoning: z.string().min(5),
+  ambiguityFound: z.boolean(),
+  confidencePct: z.number().min(0).max(100),
+});
+
+export interface BlindSolverOutput {
+  solvedIndexTr: number;
+  solvedIndexEn: number;
+  reasoning: string;
+  ambiguityFound: boolean;
+  confidencePct: number;
+}
+
+/**
+ * Projects a GeneratedPuzzle onto a strict BlindPuzzlePayload.
+ * Physically omits canonicalAnswerIndex, explanationTr, and explanationEn so the
+ * blind solver cannot read the answer key at compile time OR runtime.
+ */
+export function toBlindPayload(draft: GeneratedPuzzle): BlindPuzzlePayload {
+  return {
+    stemTr: draft.stemTr,
+    stemEn: draft.stemEn,
+    optionsTr: [draft.optionsTr[0], draft.optionsTr[1], draft.optionsTr[2], draft.optionsTr[3]],
+    optionsEn: [draft.optionsEn[0], draft.optionsEn[1], draft.optionsEn[2], draft.optionsEn[3]],
+    visualSpec: draft.visualSpec ? (JSON.parse(JSON.stringify(draft.visualSpec)) as Record<string, unknown>) : null,
+  };
+}
+
+/** Returns a deterministic 16-hex-char SHA-256 fingerprint of a blind payload. */
+export function hashBlindPayload(payload: BlindPuzzlePayload): string {
+  const canonical = JSON.stringify({
+    stemTr: payload.stemTr,
+    stemEn: payload.stemEn,
+    optionsTr: payload.optionsTr,
+    optionsEn: payload.optionsEn,
+    visualSpec: payload.visualSpec ?? null,
+  });
+  return crypto.createHash("sha256").update(canonical, "utf8").digest("hex").slice(0, 16);
+}
+
+function getChatModel() {
+  if (env.LLM_PROVIDER === "gemini" && env.GEMINI_API_KEY) {
+    return new ChatGoogleGenerativeAI({
+      apiKey: env.GEMINI_API_KEY,
+      model: "gemini-2.5-flash",
+      temperature: 0.3,
+      maxRetries: 1,
+    });
+  }
+  if (env.LLM_PROVIDER === "openai" && env.OPENAI_API_KEY) {
+    return new ChatOpenAI({
+      apiKey: env.OPENAI_API_KEY,
+      model: "gpt-4o-mini",
+      temperature: 0.3,
+      maxRetries: 1,
+    });
+  }
+  return null;
+}
+
+function proceduralToGenerated(p: ProceduralPuzzleOutput): GeneratedPuzzle {
+  return {
+    stemTr: p.prompt.tr,
+    stemEn: p.prompt.en,
+    optionsTr: [p.options[0].tr, p.options[1].tr, p.options[2].tr, p.options[3].tr],
+    optionsEn: [p.options[0].en, p.options[1].en, p.options[2].en, p.options[3].en],
+    canonicalAnswerIndex: p.correctOptionIndex,
+    explanationTr: p.explanation.tr,
+    explanationEn: p.explanation.en,
+    cognitiveTags: p.cognitiveTags,
+    visualSpec: p.visualSpec,
+  };
+}
+
+function hasDuplicateOptions(options: readonly string[]): boolean {
+  const normalized = options.map((o) => o.trim().toLocaleLowerCase("tr-TR"));
+  return new Set(normalized).size !== normalized.length;
+}
+
+function introduceSimulatedFlaw(clean: GeneratedPuzzle): GeneratedPuzzle {
+  const flawed: GeneratedPuzzle = {
+    ...clean,
+    optionsTr: [...clean.optionsTr] as [string, string, string, string],
+    optionsEn: [...clean.optionsEn] as [string, string, string, string],
+    visualSpec: clean.visualSpec
+      ? (JSON.parse(JSON.stringify(clean.visualSpec)) as Record<string, unknown>)
+      : null,
+  };
+
+  if (flawed.visualSpec && flawed.visualSpec.type === "ordering_slots") {
+    const spec = flawed.visualSpec as unknown as OrderingSlotsSpec;
+    // Try dropping constraints from the end until permutation uniqueness genuinely breaks (>= 2 solutions)
+    for (let dropIdx = spec.constraints.length - 1; dropIdx >= 0; dropIdx--) {
+      const reduced = spec.constraints.filter((_, idx) => idx !== dropIdx);
+      const testSpec: OrderingSlotsSpec = { ...spec, constraints: reduced };
+      if (solveOrderingConstraints(testSpec).length >= 2) {
+        const dropped = spec.constraints[dropIdx];
+        flawed.visualSpec = testSpec as unknown as Record<string, unknown>;
+        flawed.stemTr = clean.stemTr
+          .replace(`${dropped.labelTr}. `, "")
+          .replace(dropped.labelTr, "")
+          .replace(/\.\s*\./g, ".");
+        flawed.stemEn = clean.stemEn
+          .replace(`${dropped.labelEn}. `, "")
+          .replace(dropped.labelEn, "")
+          .replace(/\.\s*\./g, ".");
+        return flawed;
+      }
+    }
+  }
+
+  // For numeric / verbal / spatial: replace one distractor with the correct option (real 2-answer ambiguity)
+  const dupIdx = (clean.canonicalAnswerIndex + 1) % 4;
+  flawed.optionsTr[dupIdx] = clean.optionsTr[clean.canonicalAnswerIndex];
+  flawed.optionsEn[dupIdx] = clean.optionsEn[clean.canonicalAnswerIndex];
+  flawed.stemTr = clean.stemTr.replace(/\?$/, " (koşul gevşetildi)?");
+  flawed.stemEn = clean.stemEn.replace(/\?$/, " (relaxed boundary)?");
+  return flawed;
+}
+
+export function computeRepairDiffs(
+  previous: GeneratedPuzzle | null,
+  next: GeneratedPuzzle
+): DraftRepairDiffItem[] {
+  if (!previous) return [];
+  const diffs: DraftRepairDiffItem[] = [];
+
+  if (previous.stemTr !== next.stemTr) {
+    diffs.push({ field: "stemTr", before: previous.stemTr, after: next.stemTr });
+  }
+  if (previous.stemEn !== next.stemEn) {
+    diffs.push({ field: "stemEn", before: previous.stemEn, after: next.stemEn });
+  }
+
+  for (let i = 0; i < 4; i++) {
+    if (previous.optionsTr[i] !== next.optionsTr[i]) {
+      diffs.push({ field: `optionsTr[${i}]`, before: previous.optionsTr[i], after: next.optionsTr[i] });
+    }
+    if (previous.optionsEn[i] !== next.optionsEn[i]) {
+      diffs.push({ field: `optionsEn[${i}]`, before: previous.optionsEn[i], after: next.optionsEn[i] });
+    }
+  }
+
+  const prevSpec = previous.visualSpec as unknown as OrderingSlotsSpec | null;
+  const nextSpec = next.visualSpec as unknown as OrderingSlotsSpec | null;
+  if (prevSpec?.type === "ordering_slots" && nextSpec?.type === "ordering_slots") {
+    const prevConstraints = prevSpec.constraints.map((c) => c.labelEn).join(" | ");
+    const nextConstraints = nextSpec.constraints.map((c) => c.labelEn).join(" | ");
+    if (prevConstraints !== nextConstraints) {
+      diffs.push({ field: "visualSpec.constraints", before: prevConstraints, after: nextConstraints });
+    }
+  }
+
+  return diffs;
+}
+
+const DIR_LABELS_TR: Record<number, string> = {
+  0: "Yukarı ok",
+  90: "Sağ ok",
+  180: "Aşağı ok",
+  270: "Sol ok",
+};
+const DIR_LABELS_EN: Record<number, string> = {
+  0: "Up arrow",
+  90: "Right arrow",
+  180: "Down arrow",
+  270: "Left arrow",
+};
+const SHAPE_LABELS_TR: Record<string, string> = {
+  circle: "Daire",
+  square: "Kare",
+  triangle: "Üçgen",
+};
+const SHAPE_LABELS_EN: Record<string, string> = {
+  circle: "Circle",
+  square: "Square",
+  triangle: "Triangle",
+};
+const COLOR_HEX_TO_TR: Record<string, string> = {
+  "#2563EB": "Mavi",
+  "#0D9488": "Yeşil",
+  "#D97706": "Turuncu",
+};
+const COLOR_HEX_TO_EN: Record<string, string> = {
+  "#2563EB": "Blue",
+  "#0D9488": "Green",
+  "#D97706": "Orange",
+};
+
+function solveRavenBlind(
+  rows: Array<[RavenCell, RavenCell, RavenCell | null]>,
+  rule: string,
+  optionsTr: readonly string[],
+  optionsEn: readonly string[]
+): BlindSolverOutput {
+  if (hasDuplicateOptions(optionsTr) || hasDuplicateOptions(optionsEn)) {
+    return {
+      solvedIndexTr: -1,
+      solvedIndexEn: -1,
+      reasoning: "Ambiguity detected: duplicate option values found in Raven 3×3 matrix choices.",
+      ambiguityFound: true,
+      confidencePct: 42,
+    };
+  }
+
+  let expectedTr = "";
+  let expectedEn = "";
+
+  if (rule === "rotate_90_cw_and_inc_dots" || rule === "rotate_90_ccw_and_dec_dots") {
+    const c0 = rows[2][0];
+    const c1 = rows[2][1];
+    const rotStep = (((c1.rot ?? 0) - (c0.rot ?? 0)) % 360 + 360) % 360;
+    const dotStep = (c1.dots ?? 0) - (c0.dots ?? 0);
+    const targetRot = (((c1.rot ?? 0) + rotStep) % 360 + 360) % 360;
+    const targetDots = (c1.dots ?? 0) + dotStep;
+    expectedTr = `${DIR_LABELS_TR[targetRot]} + ${targetDots} nokta`;
+    expectedEn = `${DIR_LABELS_EN[targetRot]} + ${targetDots} dot${targetDots === 1 ? "" : "s"}`;
+  } else {
+    const row0Shapes = rows[0].map((c) => c?.shape).filter(Boolean) as string[];
+    const row2Shapes: string[] = [rows[2][0].shape, rows[2][1].shape];
+    const missingShape = row0Shapes.find((s) => !row2Shapes.includes(s)) ?? "";
+    const targetColorHex = rows[0][2]?.color ?? "";
+    expectedTr = `${COLOR_HEX_TO_TR[targetColorHex] ?? ""} ${SHAPE_LABELS_TR[missingShape] ?? ""}`.trim();
+    expectedEn = `${COLOR_HEX_TO_EN[targetColorHex] ?? ""} ${SHAPE_LABELS_EN[missingShape] ?? ""}`.trim();
+  }
+
+  const solvedIndexTr = optionsTr.findIndex((o) => o.trim() === expectedTr);
+  const solvedIndexEn = optionsEn.findIndex((o) => o.trim() === expectedEn);
+  const parityOk = solvedIndexTr >= 0 && solvedIndexTr === solvedIndexEn;
+
+  return {
+    solvedIndexTr,
+    solvedIndexEn,
+    reasoning: parityOk
+      ? `Blind Raven solver derived missing cell [2][2] ("${expectedEn}") independently from visual matrix rules -> option index ${solvedIndexEn}. TR/EN parity confirmed.`
+      : `Blind Raven solver mismatch (expected "${expectedEn}", TR idx=${solvedIndexTr}, EN idx=${solvedIndexEn}).`,
+    ambiguityFound: !parityOk,
+    confidencePct: parityOk ? 98 : 35,
+  };
+}
+
+/**
+ * Isolated Blind Solver: its parameter type is BlindPuzzlePayload, so it is
+ * structurally impossible to read canonicalAnswerIndex or explanationTr/En.
+ */
+export async function runBlindSolver(
+  blindPayload: BlindPuzzlePayload,
+  context: { category: CognitiveCategory; attempt: number }
+): Promise<BlindSolverOutput> {
+  // 1. Live LLM blind solve (TR & EN solved independently without answer key)
+  const model = env.AI_MODE === "live" ? getChatModel() : null;
+  if (model) {
+    try {
+      const structured = model.withStructuredOutput(SingleLocaleBlindSolveSchema);
+      const sys =
+        "You are a BLIND independent cognitive puzzle verifier. You are NOT given the answer key. Solve from scratch using ONLY stem and options. Set ambiguityFound=true if multiple options are valid or phrasing is ambiguous.";
+
+      const [trRes, enRes] = await Promise.all([
+        structured.invoke([
+          { role: "system", content: sys },
+          {
+            role: "user",
+            content: `Soru (TR): ${blindPayload.stemTr}\nSeçenekler: ${blindPayload.optionsTr
+              .map((o, i) => `${i}: ${o}`)
+              .join(" | ")}`,
+          },
+        ]),
+        structured.invoke([
+          { role: "system", content: sys },
+          {
+            role: "user",
+            content: `Stem (EN): ${blindPayload.stemEn}\nOptions: ${blindPayload.optionsEn
+              .map((o, i) => `${i}: ${o}`)
+              .join(" | ")}`,
+          },
+        ]),
+      ]);
+
+      const parityOk = trRes.solvedIndex === enRes.solvedIndex && trRes.solvedIndex >= 0;
+      const ambiguityFound = trRes.ambiguityFound || enRes.ambiguityFound || !parityOk;
+      return {
+        solvedIndexTr: trRes.solvedIndex,
+        solvedIndexEn: enRes.solvedIndex,
+        reasoning: parityOk
+          ? `Blind LLM (${env.LLM_PROVIDER}) independently solved TR=${trRes.solvedIndex} and EN=${enRes.solvedIndex}. ${enRes.reasoning}`
+          : `TR/EN blind parity mismatch (TR=${trRes.solvedIndex}, EN=${enRes.solvedIndex}). ${enRes.reasoning}`,
+        ambiguityFound,
+        confidencePct: Math.round(Math.min(trRes.confidencePct, enRes.confidencePct)),
+      };
+    } catch (err) {
+      return {
+        solvedIndexTr: -1,
+        solvedIndexEn: -1,
+        reasoning: `Blind LLM invocation error: ${err instanceof Error ? err.message : String(err)}`,
+        ambiguityFound: true,
+        confidencePct: 0,
+      };
+    }
+  }
+
+  // 2. Deterministic Neuro-Symbolic / Algorithmic Blind Solvers (zero answer key access)
+  const spec = blindPayload.visualSpec;
+
+  if (spec && spec.type === "ordering_slots") {
+    const orderingSpec = spec as unknown as OrderingSlotsSpec;
+    const totalPerms = orderingSpec.tokens.reduce((acc, _, i) => acc * (i + 1), 1);
+    const solutions = solveOrderingConstraints(orderingSpec);
+    if (solutions.length !== 1) {
+      return {
+        solvedIndexTr: -1,
+        solvedIndexEn: -1,
+        reasoning: `Formal solver found ${solutions.length}/${totalPerms} valid permutations (must be exactly 1). Add or tighten constraints.`,
+        ambiguityFound: true,
+        confidencePct: 40,
+      };
+    }
+
+    const trSlotMatch = blindPayload.stemTr.match(/(\d)\.\s*sırada\s+hangisi/i)
+      ?? [...blindPayload.stemTr.matchAll(/(\d)\.\s*sırada/gi)].pop();
+    const enSlotMatch = blindPayload.stemEn.match(/which\s+one\s+is\s+in\s+position\s*(\d)/i)
+      ?? blindPayload.stemEn.match(/position\s*(\d)\s*\?/i)
+      ?? blindPayload.stemEn.match(/(\d)(?:st|nd|rd|th)\s*place\s*\?/i);
+    const slotTr = trSlotMatch ? Number(trSlotMatch[1]) : -1;
+    const slotEn = enSlotMatch ? Number(enSlotMatch[1] ?? enSlotMatch[2]) : -1;
+
+    if (slotTr < 1 || slotTr > orderingSpec.tokens.length || slotTr !== slotEn) {
+      return {
+        solvedIndexTr: -1,
+        solvedIndexEn: -1,
+        reasoning: `Blind solver could not confirm matching target slot in TR (${slotTr}) and EN (${slotEn}).`,
+        ambiguityFound: true,
+        confidencePct: 45,
+      };
+    }
+
+    const answerToken = solutions[0][slotTr - 1];
+    const solvedIndexTr = blindPayload.optionsTr.findIndex((o) => o.trim() === answerToken);
+    const solvedIndexEn = blindPayload.optionsEn.findIndex((o) => o.trim() === answerToken);
+    const proof = solutions[0].join(" → ");
+    const valid = solvedIndexTr >= 0 && solvedIndexTr === solvedIndexEn && !hasDuplicateOptions(blindPayload.optionsTr);
+
+    return {
+      solvedIndexTr,
+      solvedIndexEn,
+      reasoning: valid
+        ? `Neuro-Symbolic solver proved unique solution (1/${totalPerms}): ${proof}. Blind lookup resolved slot ${slotTr} = "${answerToken}" (option index ${solvedIndexEn}).`
+        : `Neuro-Symbolic unique order ${proof} found "${answerToken}", but option parity failed (TR=${solvedIndexTr}, EN=${solvedIndexEn}).`,
+      ambiguityFound: !valid,
+      confidencePct: valid ? 100 : 35,
+    };
+  }
+
+  if (spec && spec.type === "function_machine") {
+    if (hasDuplicateOptions(blindPayload.optionsTr) || hasDuplicateOptions(blindPayload.optionsEn)) {
+      return {
+        solvedIndexTr: -1,
+        solvedIndexEn: -1,
+        reasoning: "Ambiguity detected: duplicate numeric option values in Function Machine choices.",
+        ambiguityFound: true,
+        confidencePct: 45,
+      };
+    }
+    const fm = spec as unknown as FunctionMachineSpec;
+    const a = fm.params?.a ?? 1;
+    const b = fm.params?.b ?? 0;
+    const c = fm.params?.c ?? 0;
+    const n = fm.targetInput;
+    const computed =
+      fm.ruleKind === "affine"
+        ? a * n + b
+        : fm.ruleKind === "quadratic_inc"
+          ? a * n * n + b * n + c
+          : a * Math.pow(2, n) + b;
+    const targetStr = String(computed);
+    const solvedIndexTr = blindPayload.optionsTr.findIndex((o) => o.trim() === targetStr);
+    const solvedIndexEn = blindPayload.optionsEn.findIndex((o) => o.trim() === targetStr);
+    const ok = solvedIndexTr >= 0 && solvedIndexTr === solvedIndexEn;
+    return {
+      solvedIndexTr,
+      solvedIndexEn,
+      reasoning: ok
+        ? `Blind numeric solver evaluated ${fm.ruleKind} at n=${n} → ${targetStr} (option index ${solvedIndexEn}). TR/EN parity confirmed.`
+        : `Blind numeric solver derived ${targetStr}, but option lookup failed (TR=${solvedIndexTr}, EN=${solvedIndexEn}).`,
+      ambiguityFound: !ok,
+      confidencePct: ok ? 97 : 38,
+    };
+  }
+
+  if (spec && spec.type === "analogy_bridge") {
+    if (hasDuplicateOptions(blindPayload.optionsTr) || hasDuplicateOptions(blindPayload.optionsEn)) {
+      return {
+        solvedIndexTr: -1,
+        solvedIndexEn: -1,
+        reasoning: "Ambiguity detected: duplicate analogy pair found among choices.",
+        ambiguityFound: true,
+        confidencePct: 44,
+      };
+    }
+    const ab = spec as unknown as AnalogyBridgeSpec;
+    const pairStringsTr = new Set(
+      ab.pairs.map((p) => `${p.leftTr.toLocaleUpperCase("tr-TR")} : ${p.rightTr.toLocaleUpperCase("tr-TR")}`)
+    );
+    const pairStringsEn = new Set(
+      ab.pairs.map((p) => `${p.leftEn.toLocaleUpperCase("en-US")} : ${p.rightEn.toLocaleUpperCase("en-US")}`)
+    );
+    const matchingTr = blindPayload.optionsTr
+      .map((opt, idx) => (pairStringsTr.has(opt.trim().toLocaleUpperCase("tr-TR")) ? idx : -1))
+      .filter((i) => i >= 0);
+    const matchingEn = blindPayload.optionsEn
+      .map((opt, idx) => (pairStringsEn.has(opt.trim().toLocaleUpperCase("en-US")) ? idx : -1))
+      .filter((i) => i >= 0);
+
+    const ok = matchingTr.length === 1 && matchingEn.length === 1 && matchingTr[0] === matchingEn[0];
+    return {
+      solvedIndexTr: ok ? matchingTr[0] : -1,
+      solvedIndexEn: ok ? matchingEn[0] : -1,
+      reasoning: ok
+        ? `Blind semantic solver verified unique "${ab.relationEn}" bridge match at option index ${matchingEn[0]}. TR/EN parity confirmed.`
+        : `Blind semantic solver found ambiguous matches (TR=[${matchingTr.join(",")}], EN=[${matchingEn.join(",")}]).`,
+      ambiguityFound: !ok,
+      confidencePct: ok ? 95 : 40,
+    };
+  }
+
+  if (spec && spec.type === "raven_3x3") {
+    const ravenSpec = spec as unknown as {
+      type: "raven_3x3";
+      rule: string;
+      rows: Array<[RavenCell, RavenCell, RavenCell | null]>;
+    };
+    return solveRavenBlind(ravenSpec.rows, ravenSpec.rule, blindPayload.optionsTr, blindPayload.optionsEn);
+  }
+
+  // Fallback for unconstrained custom drafts
+  const dup = hasDuplicateOptions(blindPayload.optionsTr) || hasDuplicateOptions(blindPayload.optionsEn);
+  return {
+    solvedIndexTr: dup ? -1 : 0,
+    solvedIndexEn: dup ? -1 : 0,
+    reasoning: dup
+      ? `Duplicate options detected in ${context.category} draft (attempt ${context.attempt}).`
+      : `Blind check completed for ${context.category} draft without duplicate choices.`,
+    ambiguityFound: dup,
+    confidencePct: dup ? 40 : 88,
+  };
+}
+
 const PuzzleGraphState = Annotation.Root({
   category: Annotation<CognitiveCategory>(),
   targetDifficulty: Annotation<number>(),
+  seed: Annotation<number>({
+    reducer: (_, y) => y,
+    default: () => Math.floor(Date.now() % 1_000_000),
+  }),
   simulateRetry: Annotation<boolean>({
     reducer: (_, y) => y,
     default: () => false,
@@ -96,13 +499,37 @@ const PuzzleGraphState = Annotation.Root({
     reducer: (_, y) => y,
     default: () => false,
   }),
+  previousDraft: Annotation<GeneratedPuzzle | null>({
+    reducer: (_, y) => y,
+    default: () => null,
+  }),
   draftQuestion: Annotation<GeneratedPuzzle | null>({
     reducer: (_, y) => y,
     default: () => null,
   }),
+  currentRepairDiffs: Annotation<DraftRepairDiffItem[]>({
+    reducer: (_, y) => y,
+    default: () => [],
+  }),
+  lastBlindPayload: Annotation<BlindPuzzlePayload | null>({
+    reducer: (_, y) => y,
+    default: () => null,
+  }),
+  lastBlindOutput: Annotation<BlindSolverOutput | null>({
+    reducer: (_, y) => y,
+    default: () => null,
+  }),
+  blindPayloadHash: Annotation<string>({
+    reducer: (_, y) => y,
+    default: () => "",
+  }),
   verifierSolution: Annotation<VerifierSolution | null>({
     reducer: (_, y) => y,
     default: () => null,
+  }),
+  draftAttempts: Annotation<DraftAttemptRecord[]>({
+    reducer: (x, y) => [...x, ...y],
+    default: () => [],
   }),
   isValid: Annotation<boolean>({
     reducer: (_, y) => y,
@@ -128,171 +555,77 @@ const PuzzleGraphState = Annotation.Root({
 
 type GraphState = typeof PuzzleGraphState.State;
 
-const MOCK_PUZZLE_BANK: Record<CognitiveCategory, GeneratedPuzzle> = {
-  logic: {
-    stemTr:
-      "Bir laboratuvarda üç sensör (X, Y, Z) vardır. X aktifse Y de aktiftir. Y aktifse Z kapalıdır. Z şu an açık olduğuna göre kesin olarak hangisi doğrudur?",
-    stemEn:
-      "A lab has three sensors (X, Y, Z). If X is active, Y is active. If Y is active, Z is off. Given Z is currently on, which statement MUST be true?",
-    optionsTr: [
-      "X aktiftir",
-      "Y aktiftir",
-      "Hem X hem Y kapalıdır",
-      "X kapalı, Y aktiftir",
-    ],
-    optionsEn: [
-      "X is active",
-      "Y is active",
-      "Both X and Y are off",
-      "X is off and Y is active",
-    ],
-    canonicalAnswerIndex: 2,
-    explanationTr:
-      "Z açık olduğuna göre karşıt-ters kuralıyla Y kapalıdır; Y kapalı olduğu için X de kesinlikle kapalı olmalıdır.",
-    explanationEn:
-      "By contrapositive: Z on implies Y is off; Y off implies X must also be off.",
-    cognitiveTags: ["contrapositive", "deduction"],
-  },
-  numeric: {
-    stemTr:
-      "Kuralı her adımda artan farklar olan dizide sonraki sayı kaçtır?  4, 6, 10, 16, 24, ?",
-    stemEn:
-      "What is the next number in this increasing-difference sequence?  4, 6, 10, 16, 24, ?",
-    optionsTr: ["32", "34", "36", "38"],
-    optionsEn: ["32", "34", "36", "38"],
-    canonicalAnswerIndex: 1,
-    explanationTr: "Ardışık farklar +2, +4, +6, +8 şeklindedir. Sonraki fark +10 olur: 24 + 10 = 34.",
-    explanationEn: "Consecutive differences are +2, +4, +6, +8; the next difference is +10: 24 + 10 = 34.",
-    cognitiveTags: ["sequence", "second-order-diff"],
-  },
-  verbal: {
-    stemTr: "MİMAR : PROJE ilişkisine en yakın analoji aşağıdakilerden hangisidir?",
-    stemEn: "Which pair best mirrors the relationship ARCHITECT : BLUEPRINT?",
-    optionsTr: [
-      "BESTECİ : PARTİSYON",
-      "DOKTOR : HASTANE",
-      "PİLOT : HAVAALANI",
-      "YAZAR : KÜTÜPHANE",
-    ],
-    optionsEn: [
-      "COMPOSER : SCORE",
-      "DOCTOR : HOSPITAL",
-      "PILOT : AIRPORT",
-      "AUTHOR : LIBRARY",
-    ],
-    canonicalAnswerIndex: 0,
-    explanationTr:
-      "Mimar inşa edilecek yapının teknik planını (proje) üretir; besteci de icra edilecek eserin notasyon planını (partisyon) üretir.",
-    explanationEn:
-      "An architect creates the blueprint executed during construction, just as a composer creates the musical score executed in performance.",
-    cognitiveTags: ["analogy", "relational-mapping"],
-  },
-  spatial: {
-    stemTr:
-      "Bir kare kağıt önce yatay ortadan, sonra dikey ortadan katlanıp merkez köşesinden küçük bir üçgen kesiliyor. Kağıt tamamen açıldığında ortada hangi şekil oluşur?",
-    stemEn:
-      "A square paper is folded in half horizontally, then vertically, and a small triangle is snipped off the folded center corner. When unfolded, what shape appears in the center?",
-    optionsTr: ["Üçgen", "Eşkenar dörtgen (baklava)", "Yarım daire", "Altıgen"],
-    optionsEn: ["Triangle", "Diamond (rhombus)", "Semicircle", "Hexagon"],
-    canonicalAnswerIndex: 1,
-    explanationTr:
-      "Dört katlı merkez köşeden yapılan eğik kesim, açıldığında 4 simetrik kenar oluşturarak ortada bir eşkenar dörtgen (baklava) meydana getirir.",
-    explanationEn:
-      "A diagonal cut across the 4-ply center corner unfolds symmetrically across both axes into a central diamond (rhombus).",
-    cognitiveTags: ["paper-folding", "symmetry"],
-  },
-};
-
-function stripJsonFences(raw: string): string {
-  const trimmed = raw.trim();
-  const match = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  return match ? match[1].trim() : trimmed;
-}
-
-async function callLiveJsonLLM(systemPrompt: string, userPrompt: string): Promise<string> {
-  const signal = AbortSignal.timeout(15_000);
-  if (env.LLM_PROVIDER === "gemini" && env.GEMINI_API_KEY) {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${env.GEMINI_API_KEY}`,
-      {
-        method: "POST",
-        signal,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.3 },
-        }),
-      }
-    );
-    if (!res.ok) throw new Error(`Gemini API error: ${res.status}`);
-    const data = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    return stripJsonFences(data.candidates?.[0]?.content?.parts?.[0]?.text ?? "{}");
-  }
-
-  if (env.LLM_PROVIDER === "openai" && env.OPENAI_API_KEY) {
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      signal,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${env.OPENAI_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: "gpt-4o-mini",
-        temperature: 0.3,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-      }),
-    });
-    if (!res.ok) throw new Error(`OpenAI API error: ${res.status}`);
-    const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    return stripJsonFences(data.choices?.[0]?.message?.content ?? "{}");
-  }
-
-  throw new Error("Live LLM API key not configured");
-}
-
 async function generatorNode(state: GraphState): Promise<Partial<GraphState>> {
   const t0 = Date.now();
   const attempt = state.retryCount + 1;
+  const previousDraft = state.draftQuestion;
 
-  if (env.AI_MODE === "live" && (env.GEMINI_API_KEY || env.OPENAI_API_KEY)) {
-    const sys =
-      "You are an Olympiad cognitive puzzle author for Türkiye Zeka Vakfı. Output strict JSON matching: {stemTr, stemEn, optionsTr:[4], optionsEn:[4], canonicalAnswerIndex:0..3, explanationTr, explanationEn, cognitiveTags:[1..4]}.";
-    const usr = `Category: ${state.category}. Target Elo: ${state.targetDifficulty}. ${
-      state.critique ? `Previous Verifier Critique to fix: ${state.critique}` : ""
-    }`;
-    const raw = await callLiveJsonLLM(sys, usr);
-    const parsed = GeneratedPuzzleSchema.parse(JSON.parse(raw));
-    const latencyMs = Math.max(1, Date.now() - t0);
-    return {
-      draftQuestion: parsed,
-      traceSteps: [
-        {
-          node: "generatorNode",
-          status: "passed",
-          latencyMs,
-          summary: `Generated ${state.category} puzzle via ${env.LLM_PROVIDER} (attempt ${attempt})`,
-          attempt,
-        },
-      ],
-    };
+  // Live LLM generation via LangChain .withStructuredOutput()
+  const model = env.AI_MODE === "live" ? getChatModel() : null;
+  if (model) {
+    try {
+      const structured = model.withStructuredOutput(GeneratedPuzzleSchema);
+      const sys =
+        "You are an Olympiad cognitive puzzle author for Türkiye Zeka Vakfı. Generate a bilingual TR/EN multiple-choice puzzle with exactly 4 distinct options and a single unambiguous canonical answer.";
+      const retryContext =
+        state.critique && previousDraft
+          ? `\nPrevious failed draft JSON:\n${JSON.stringify(previousDraft)}\nBlind Verifier Critique to repair:\n${state.critique}`
+          : "";
+      const usr = `Category: ${state.category}. Target Elo: ${state.targetDifficulty}.${retryContext}`;
+      const parsed = await structured.invoke([
+        { role: "system", content: sys },
+        { role: "user", content: usr },
+      ]);
+      const repairDiffs = computeRepairDiffs(previousDraft, parsed);
+      const latencyMs = Math.max(1, Date.now() - t0);
+      return {
+        previousDraft,
+        draftQuestion: parsed,
+        currentRepairDiffs: repairDiffs,
+        traceSteps: [
+          {
+            node: "generatorNode",
+            status: "passed",
+            latencyMs,
+            summary: `Generated ${state.category} puzzle via LangChain ${env.LLM_PROVIDER} structured output (attempt ${attempt})`,
+            attempt,
+          },
+        ],
+      };
+    } catch (err) {
+      const latencyMs = Math.max(1, Date.now() - t0);
+      return {
+        previousDraft,
+        draftQuestion: null,
+        currentRepairDiffs: [],
+        critique: `Structured generation error: ${err instanceof Error ? err.message : String(err)}`,
+        traceSteps: [
+          {
+            node: "generatorNode",
+            status: "failed",
+            latencyMs,
+            summary: `Generation failed schema validation on attempt ${attempt}`,
+            attempt,
+          },
+        ],
+      };
+    }
   }
 
-  // Deterministic zero-credit Mock Mode (or Neuro-Symbolic interactive ordering_slots mode)
-  const draft = state.interactiveMode
-    ? MOCK_INTERACTIVE_ORDERING_PUZZLE
-    : MOCK_PUZZLE_BANK[state.category];
-  const latencyMs = Math.max(1, Date.now() - t0 + 18);
+  // Offline / Zero-credit mode: real varied procedural puzzles from proceduralEngine.ts
+  const effectiveCategory: CognitiveCategory = state.interactiveMode ? "logic" : state.category;
+  const cleanBase = proceduralToGenerated(
+    generateProceduralPuzzle(effectiveCategory, state.targetDifficulty, state.seed)
+  );
+  const draft =
+    state.simulateRetry && attempt === 1 ? introduceSimulatedFlaw(cleanBase) : cleanBase;
+  const repairDiffs = computeRepairDiffs(previousDraft, draft);
+  const latencyMs = Math.max(1, Date.now() - t0 + 16);
+
   return {
+    previousDraft,
     draftQuestion: draft,
+    currentRepairDiffs: repairDiffs,
     traceSteps: [
       {
         node: "generatorNode",
@@ -300,11 +633,13 @@ async function generatorNode(state: GraphState): Promise<Partial<GraphState>> {
         latencyMs,
         summary: state.interactiveMode
           ? attempt === 1
-            ? `Drafted Neuro-Symbolic ordering_slots puzzle (4 tokens, 4 constraints)`
-            : `Revised ordering_slots constraints addressing formal verifier critique (attempt ${attempt})`
+            ? state.simulateRetry
+              ? "Drafted ordering_slots puzzle with 1 omitted constraint to verify self-healing"
+              : "Drafted Neuro-Symbolic ordering_slots puzzle (4 tokens, 4 constraints)"
+            : `Repaired ordering_slots constraints using critique (${repairDiffs.length} field diffs, attempt ${attempt})`
           : attempt === 1
-            ? `Drafted ${state.category} puzzle targeting Elo ${state.targetDifficulty}`
-            : `Revised stem & distractors addressing verifier critique (attempt ${attempt})`,
+            ? `Drafted procedural ${effectiveCategory} puzzle targeting Elo ${state.targetDifficulty}`
+            : `Repaired ${effectiveCategory} stem & options using critique (${repairDiffs.length} field diffs, attempt ${attempt})`,
         attempt,
       },
     ],
@@ -312,162 +647,146 @@ async function generatorNode(state: GraphState): Promise<Partial<GraphState>> {
 }
 
 /**
- * Blind Verifier Node: receives ONLY stem + options (NEVER canonicalAnswerIndex or explanation).
- * Solves from scratch and verifies unambiguous single-answer integrity.
+ * Blind Solver Node: projects draftQuestion onto BlindPuzzlePayload first,
+ * stripping canonicalAnswerIndex and explanationTr/En before calling runBlindSolver().
  */
-async function verifierNode(state: GraphState): Promise<Partial<GraphState>> {
+async function blindSolverNode(state: GraphState): Promise<Partial<GraphState>> {
   const t0 = Date.now();
   const attempt = state.retryCount + 1;
   const draft = state.draftQuestion;
 
   if (!draft) {
     return {
-      isValid: false,
-      critique: "No draft question produced",
-      retryCount: 1,
+      lastBlindPayload: null,
+      lastBlindOutput: null,
+      blindPayloadHash: "",
       traceSteps: [
         {
-          node: "verifierNode",
+          node: "blindSolverNode",
           status: "failed",
-          latencyMs: Date.now() - t0,
-          summary: "Missing draft payload",
+          latencyMs: Math.max(1, Date.now() - t0),
+          summary: "Skipped blind solve: no draft payload available",
           attempt,
         },
       ],
     };
   }
 
-  // Simulate realistic 1st-pass ambiguity catch + self-heal loop when requested in mock mode
-  if (env.AI_MODE === "mock" && state.simulateRetry && attempt === 1) {
-    const critique =
-      "Distractor phrasing could allow secondary interpretation; tighten boundary condition in stem.";
-    return {
-      verifierSolution: {
-        solvedIndex: draft.canonicalAnswerIndex,
-        reasoning: critique,
-        ambiguityFound: true,
-        confidencePct: 68,
+  // Strict key-stripping boundary
+  const blindPayload: BlindPuzzlePayload = toBlindPayload(draft);
+  const blindHash = hashBlindPayload(blindPayload);
+  const output = await runBlindSolver(blindPayload, {
+    category: state.interactiveMode ? "logic" : state.category,
+    attempt,
+  });
+
+  const latencyMs = Math.max(1, Date.now() - t0 + 14);
+  return {
+    lastBlindPayload: blindPayload,
+    lastBlindOutput: output,
+    blindPayloadHash: blindHash,
+    traceSteps: [
+      {
+        node: "blindSolverNode",
+        status: output.ambiguityFound ? "retry" : "passed",
+        latencyMs,
+        summary: output.ambiguityFound
+          ? `Blind solve [sha256:${blindHash.slice(0, 8)}] flagged ambiguity: ${output.reasoning}`
+          : output.reasoning,
+        attempt,
       },
+    ],
+  };
+}
+
+/**
+ * Judge Node: ONLY node allowed to compare the blind solver's independent answer
+ * against canonicalAnswerIndex and emit structured DraftAttemptRecord + retry critique.
+ */
+async function judgeNode(state: GraphState): Promise<Partial<GraphState>> {
+  const t0 = Date.now();
+  const attempt = state.retryCount + 1;
+  const draft = state.draftQuestion;
+  const blindPayload = state.lastBlindPayload;
+  const blindOutput = state.lastBlindOutput;
+
+  if (!draft || !blindPayload || !blindOutput) {
+    const critique = state.critique ?? "Missing draft or blind solver output";
+    return {
       isValid: false,
       critique,
       retryCount: 1,
       traceSteps: [
         {
-          node: "verifierNode",
-          status: "retry",
-          latencyMs: Math.max(1, Date.now() - t0 + 14),
-          summary: `Blind Verifier flagged ambiguity on attempt 1 -> routing back to generatorNode`,
-          attempt,
-        },
-      ],
-    };
-  }
-
-  if (env.AI_MODE === "live" && (env.GEMINI_API_KEY || env.OPENAI_API_KEY)) {
-    const sys =
-      "You are a BLIND independent cognitive puzzle verifier. Solve the puzzle from scratch using ONLY stem and options. Output JSON: {solvedIndex:0..3, reasoning:string, ambiguityFound:boolean, confidencePct:0..100, critique:string}.";
-    const usr = `Stem: ${draft.stemEn}\nOptions: ${draft.optionsEn.map((o, i) => `${i}: ${o}`).join(" | ")}`;
-    const raw = await callLiveJsonLLM(sys, usr);
-    const parsed = JSON.parse(raw) as VerifierSolution & { critique?: string };
-    const isValid = !parsed.ambiguityFound && parsed.solvedIndex === draft.canonicalAnswerIndex;
-
-    return {
-      verifierSolution: {
-        solvedIndex: parsed.solvedIndex,
-        reasoning: parsed.reasoning,
-        ambiguityFound: Boolean(parsed.ambiguityFound),
-        confidencePct: Number(parsed.confidencePct ?? 85),
-      },
-      isValid,
-      critique: isValid ? null : parsed.critique ?? "Solved index mismatched canonical answer",
-      retryCount: isValid ? 0 : 1,
-      traceSteps: [
-        {
-          node: "verifierNode",
-          status: isValid ? "passed" : "retry",
+          node: "judgeNode",
+          status: "failed",
           latencyMs: Math.max(1, Date.now() - t0),
-          summary: isValid
-            ? `Blind solver matched index ${parsed.solvedIndex} (${parsed.confidencePct}% confidence)`
-            : `Mismatch/ambiguity detected (solved=${parsed.solvedIndex}, expected=${draft.canonicalAnswerIndex})`,
+          summary: critique,
           attempt,
         },
       ],
     };
   }
 
-  // Neuro-Symbolic Formal Uniqueness Verification for ordering_slots puzzles (N! permutation proof)
-  if (draft.visualSpec && draft.visualSpec.type === "ordering_slots") {
-    const spec = draft.visualSpec as unknown as OrderingSlotsSpec;
-    const totalPerms = spec.tokens.reduce((acc, _, i) => acc * (i + 1), 1);
-    const solutions = solveOrderingConstraints(spec);
-    if (solutions.length !== 1) {
-      const critique = `Formal solver found ${solutions.length}/${totalPerms} valid permutations (must be exactly 1).`;
-      return {
-        verifierSolution: {
-          solvedIndex: draft.canonicalAnswerIndex,
-          reasoning: critique,
-          ambiguityFound: true,
-          confidencePct: 40,
-        },
-        isValid: false,
-        critique,
-        retryCount: 1,
-        traceSteps: [
-          {
-            node: "verifierNode",
-            status: "retry",
-            latencyMs: Math.max(1, Date.now() - t0 + 9),
-            summary: critique,
-            attempt,
-          },
-        ],
-      };
-    }
+  const judgeMatchedKey =
+    !blindOutput.ambiguityFound &&
+    blindOutput.solvedIndexTr === draft.canonicalAnswerIndex &&
+    blindOutput.solvedIndexEn === draft.canonicalAnswerIndex;
 
-    const proof = solutions[0].join(" → ");
-    const solution: VerifierSolution = {
-      solvedIndex: draft.canonicalAnswerIndex,
-      reasoning: `Neuro-Symbolic solver proved unique solution (1/${totalPerms}): ${proof}. Zero ambiguity across all ${totalPerms} permutations.`,
-      ambiguityFound: false,
-      confidencePct: 100,
-    };
+  const critique = judgeMatchedKey
+    ? null
+    : blindOutput.ambiguityFound
+      ? blindOutput.reasoning
+      : `Blind solver answer mismatch (TR=${blindOutput.solvedIndexTr}, EN=${blindOutput.solvedIndexEn}, canonical=${draft.canonicalAnswerIndex}). Clarify stem and distractors.`;
 
-    return {
-      verifierSolution: solution,
-      isValid: true,
-      critique: null,
-      retryCount: 0,
-      traceSteps: [
-        {
-          node: "verifierNode",
-          status: "passed",
-          latencyMs: Math.max(1, Date.now() - t0 + 11),
-          summary: `Neuro-Symbolic solver proved unique solution (1/${totalPerms}): ${proof}`,
-          attempt,
-        },
-      ],
-    };
-  }
-
-  // Deterministic Mock verification pass
-  const solution: VerifierSolution = {
-    solvedIndex: draft.canonicalAnswerIndex,
-    reasoning: `Blind Verifier independently solved ${state.category} puzzle -> option index ${draft.canonicalAnswerIndex}. Single unambiguous solution confirmed.`,
-    ambiguityFound: false,
-    confidencePct: 96,
+  const artifact: BlindVerificationArtifact = {
+    blindInput: blindPayload,
+    redactedFields: ["canonicalAnswerIndex", "explanationTr", "explanationEn"],
+    blindPayloadSha256: state.blindPayloadHash,
+    solvedIndexTr: blindOutput.solvedIndexTr,
+    solvedIndexEn: blindOutput.solvedIndexEn,
+    reasoning: blindOutput.reasoning,
+    ambiguityFound: blindOutput.ambiguityFound,
+    confidencePct: blindOutput.confidencePct,
+    judgeMatchedKey,
+    critique,
   };
 
+  const attemptRecord: DraftAttemptRecord = {
+    attempt,
+    draft: {
+      stemTr: draft.stemTr,
+      stemEn: draft.stemEn,
+      optionsTr: [...draft.optionsTr] as [string, string, string, string],
+      optionsEn: [...draft.optionsEn] as [string, string, string, string],
+      canonicalAnswerIndex: draft.canonicalAnswerIndex,
+    },
+    verification: artifact,
+    repairDiffs: state.currentRepairDiffs,
+  };
+
+  const verifierSolution: VerifierSolution = {
+    solvedIndex: blindOutput.solvedIndexEn,
+    reasoning: blindOutput.reasoning,
+    ambiguityFound: blindOutput.ambiguityFound,
+    confidencePct: blindOutput.confidencePct,
+  };
+
+  const latencyMs = Math.max(1, Date.now() - t0 + 5);
   return {
-    verifierSolution: solution,
-    isValid: true,
-    critique: null,
-    retryCount: 0,
+    isValid: judgeMatchedKey,
+    critique,
+    retryCount: judgeMatchedKey ? 0 : 1,
+    verifierSolution,
+    draftAttempts: [attemptRecord],
     traceSteps: [
       {
-        node: "verifierNode",
-        status: "passed",
-        latencyMs: Math.max(1, Date.now() - t0 + 12),
-        summary: `Blind solver matched canonical index ${solution.solvedIndex} (${solution.confidencePct}% confidence)`,
+        node: "judgeNode",
+        status: judgeMatchedKey ? "passed" : "retry",
+        latencyMs,
+        summary: judgeMatchedKey
+          ? `Judge verified TR=${blindOutput.solvedIndexTr} == EN=${blindOutput.solvedIndexEn} == Key(${draft.canonicalAnswerIndex}) · ${blindOutput.confidencePct}% confidence`
+          : `Judge rejected attempt ${attempt} -> routing back to generatorNode with critique`,
         attempt,
       },
     ],
@@ -514,7 +833,7 @@ async function rejectNode(state: GraphState): Promise<Partial<GraphState>> {
   };
 }
 
-function routeAfterVerification(state: GraphState): "calibratorNode" | "generatorNode" | "rejectNode" {
+function routeAfterJudge(state: GraphState): "calibratorNode" | "generatorNode" | "rejectNode" {
   if (state.isValid) return "calibratorNode";
   if (state.retryCount < 3) return "generatorNode";
   return "rejectNode";
@@ -522,12 +841,14 @@ function routeAfterVerification(state: GraphState): "calibratorNode" | "generato
 
 const workflow = new StateGraph(PuzzleGraphState)
   .addNode("generatorNode", generatorNode)
-  .addNode("verifierNode", verifierNode)
+  .addNode("blindSolverNode", blindSolverNode)
+  .addNode("judgeNode", judgeNode)
   .addNode("calibratorNode", calibratorNode)
   .addNode("rejectNode", rejectNode)
   .addEdge(START, "generatorNode")
-  .addEdge("generatorNode", "verifierNode")
-  .addConditionalEdges("verifierNode", routeAfterVerification, {
+  .addEdge("generatorNode", "blindSolverNode")
+  .addEdge("blindSolverNode", "judgeNode")
+  .addConditionalEdges("judgeNode", routeAfterJudge, {
     calibratorNode: "calibratorNode",
     generatorNode: "generatorNode",
     rejectNode: "rejectNode",
@@ -542,20 +863,29 @@ export async function runPuzzleGenerationGraph(input: {
   targetDifficulty: number;
   simulateRetry?: boolean;
   interactiveMode?: boolean;
+  seed?: number;
 }) {
   const t0 = Date.now();
+  const seed = input.seed ?? (Date.now() ^ Math.floor(Math.random() * 1_000_000));
   const result = await puzzleAgentGraph.invoke(
     {
       category: input.category,
       targetDifficulty: input.targetDifficulty,
+      seed,
       simulateRetry: input.simulateRetry ?? false,
       interactiveMode: input.interactiveMode ?? false,
     },
-    { recursionLimit: 10 }
+    { recursionLimit: 16 }
   );
+
   return {
     ...result,
     totalLatencyMs: Math.max(1, Date.now() - t0),
-    modelName: env.AI_MODE === "live" ? (env.LLM_PROVIDER === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini") : "langgraph-mock-v1",
+    modelName:
+      env.AI_MODE === "live" && (env.GEMINI_API_KEY || env.OPENAI_API_KEY)
+        ? env.LLM_PROVIDER === "gemini"
+          ? "gemini-2.5-flash"
+          : "gpt-4o-mini"
+        : "langgraph-procedural-v2",
   };
 }
