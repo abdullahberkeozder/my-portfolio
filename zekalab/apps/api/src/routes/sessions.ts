@@ -4,6 +4,14 @@ import { CognitiveCategorySchema, type PublicQuestionPayload, type SessionQuesti
 import { getDb } from "../db/client.js";
 import { firebaseProjection } from "../firebase/admin.js";
 import { authMiddleware } from "../middleware/auth.js";
+import { createRateLimiter } from "../middleware/rateLimit.js";
+import { env } from "../config/env.js";
+
+const sessionStartLimiter = createRateLimiter({
+  name: "sessions-start",
+  windowMs: env.RATE_LIMIT_WINDOW_MS,
+  max: env.RATE_LIMIT_SESSION_MAX,
+});
 import { computeAwardedPoints, computeGlickoEloUpdate } from "../services/rating.js";
 import { generateProceduralPuzzle } from "../services/proceduralEngine.js";
 
@@ -29,7 +37,7 @@ export const sessionsRouter = Router();
  * Prioritizes UNSEEN questions first, then closest to user's current Elo.
  * Anti-spoiler: correct_option_index & explanations are NEVER returned here.
  */
-sessionsRouter.post("/start", authMiddleware, async (req, res, next) => {
+sessionsRouter.post("/start", authMiddleware, sessionStartLimiter, async (req, res, next) => {
   try {
     const parsed = StartSessionSchema.safeParse(req.body ?? {});
     if (!parsed.success) {

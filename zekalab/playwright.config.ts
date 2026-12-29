@@ -12,12 +12,14 @@ export default defineConfig({
     {
       command: "npm run dev:api",
       port: 4000,
-      reuseExistingServer: true,
+      timeout: 60_000,
+      reuseExistingServer: !process.env.CI,
     },
     {
       command: "npm run dev:web",
       port: 5173,
-      reuseExistingServer: true,
+      timeout: 60_000,
+      reuseExistingServer: !process.env.CI,
     },
   ],
 });

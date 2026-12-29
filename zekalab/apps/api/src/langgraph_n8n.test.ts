@@ -93,10 +93,12 @@ describe("ZekaLab Phase G — Type-Enforced Blind Solver, Self-Healing Repair Di
   it("dispatches HMAC-SHA256 signed HITL envelope to an outbound n8n webhook receiver", async () => {
     let receivedBody = "";
     let receivedSig = "";
+    let receivedTimestamp = "";
     let receivedSecret = "";
 
     const server = http.createServer((req, res) => {
       receivedSig = String(req.headers["x-zekalab-signature"] ?? "");
+      receivedTimestamp = String(req.headers["x-zekalab-timestamp"] ?? "");
       receivedSecret = String(req.headers["x-n8n-secret"] ?? "");
       const chunks: Buffer[] = [];
       req.on("data", (c) => chunks.push(c));
@@ -135,7 +137,8 @@ describe("ZekaLab Phase G — Type-Enforced Blind Solver, Self-Healing Repair Di
       expect(dispatch.n8nStatus).toBe("delivered");
       expect(dispatch.n8nExecutionId).toBe("n8n-exec-9981");
       expect(dispatch.n8nResumeUrl).toContain("/webhook-waiting/9981");
-      expect(verifyN8nSignature(receivedBody, receivedSig)).toBe(true);
+      expect(receivedTimestamp).toMatch(/^\d+$/);
+      expect(verifyN8nSignature(receivedBody, receivedSig, { timestampHeader: receivedTimestamp })).toBe(true);
       expect(receivedSecret).toBe("zekalab-dev-webhook-secret");
 
       const parsed = JSON.parse(receivedBody) as {

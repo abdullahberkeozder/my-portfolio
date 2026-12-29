@@ -252,12 +252,12 @@ Route-based `React.lazy` splitting isolates Recharts, MUI v7 Studio, and Firebas
 | `generateCategoricalChart` *(Recharts)* | `409.88 kB` | **`112.24 kB`** |
 
 ### 3. Automated Quality Suites & CI
-* **Vitest + Supertest (`npm run test:api`):** **25/25 passing** across 5 suites (`app.test.ts`, `phase2.test.ts`, `phase3.test.ts`, `procedural.test.ts`, `langgraph_n8n.test.ts`) — covers migrations/rollbacks, RBAC `403`, JSON `404`, anti-spoiler checks, replay `409`, anomaly flagging `<400ms`, session refresh recovery, Glicko-2 updates, SQL window functions, 200-seed procedural stress tests, LangGraph self-heal retry traces, HMAC-SHA256 n8n callbacks with atomic CAS `409`, HITL draft editing (`PATCH` `200`/`403`/`400`/`409`), EN/TR Socratic leak guardrails, and n8n JSON schema checks.
+* **Vitest + Supertest (`npm run test:api`):** **29/29 passing** across 6 suites (`app.test.ts`, `phase2.test.ts`, `phase3.test.ts`, `procedural.test.ts`, `langgraph_n8n.test.ts`, `hardening.test.ts`) — covers migrations/rollbacks, dynamic SQL migration discovery, RBAC `403`, JSON `404`, anti-spoiler checks, replay `409`, anomaly flagging `<400ms`, session refresh recovery, Glicko-2 updates, SQL window functions, 200-seed procedural stress tests, LangGraph self-heal retry traces, raw-body HMAC-SHA256 n8n callbacks with ±5m timestamp replay protection and atomic CAS `409`, fixed-window API rate limiting (`429` + `Retry-After`), HITL draft editing (`PATCH` `200`/`403`/`400`/`409`), EN/TR Socratic leak guardrails, and n8n JSON schema checks.
 * **TypeScript (`npm run typecheck`):** **0 errors** across `@zekalab/shared`, `@zekalab/api`, and `@zekalab/web`.
 * **Firestore Security Rules (`npm run test:rules`):** [`firebase/firestore.rules.test.ts`](./firebase/firestore.rules.test.ts) using `@firebase/rules-unit-testing`.
 * **Playwright E2E (`npm run test:e2e`):** [`tests/e2e/zekalab.spec.ts`](./tests/e2e/zekalab.spec.ts) — **5/5 passing** (covering anti-spoiler `waitForResponse` verification, `TraceInspectorDrawer` `[REDACTED: canonicalAnswerIndex]` proof, HITL edit/publish, Command Palette, Infinite Procedural mode, Session Review curve, and Simulate n8n Approval callback).
 * **k6 Load Test:** [`benchmarks/k6-session-load.js`](./benchmarks/k6-session-load.js) (`100 VUs`, `p(95) < 60ms` threshold).
-* **GitHub Actions CI:** [`zekalab-ci.yml`](../.github/workflows/zekalab-ci.yml) runs `build`, `test:api`, and `bench:sql` on changes under `zekalab/**`.
+* **GitHub Actions CI:** [`zekalab-ci.yml`](../.github/workflows/zekalab-ci.yml) runs `typecheck`, `build`, `test:api`, `bench:sql`, and headless Playwright `test:e2e` (with failure report artifacts) on changes under `zekalab/**`.
 
 ---
 
@@ -323,7 +323,7 @@ npx firebase emulators:start  # Starts Auth (:9099) + Firestore (:8080)
 ## 🔒 Security, Limitations & Roadmap
 
 **Built-in Safeguards**
-* Timing-safe webhook authentication (`crypto.timingSafeEqual`), strict Zod UUID & body validation (`400` instead of `500`), Helmet security headers, `X-Request-ID` tracing, graceful `SIGINT`/`SIGTERM` shutdown, and production-gated demo auth (`401` when disabled).
+* Raw-body HMAC-SHA256 webhook authentication (`X-ZekaLab-Signature` + `X-ZekaLab-Timestamp` ±5m replay window, `crypto.timingSafeEqual`), zero-dependency fixed-window rate limiting (`429` + `Retry-After` on generate, hint, and session-start endpoints), dynamic SQL migration discovery from `infra/postgres/`, strict Zod UUID & body validation (`400` instead of `500`), Helmet security headers, `X-Request-ID` tracing, graceful `SIGINT`/`SIGTERM` shutdown, and production-gated demo auth (`401` when disabled).
 
 **Honest Scope Boundaries**
 * The repository includes runnable `firestore.rules.test.ts`, `zekalab.spec.ts`, and `k6-session-load.js` definitions; emulator, browser, and 100-VU load numbers should be captured against the target deployment environment before citing production SLAs.

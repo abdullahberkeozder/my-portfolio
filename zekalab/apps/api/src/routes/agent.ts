@@ -11,6 +11,19 @@ const UuidSchema = z.string().uuid();
 import { runPuzzleGenerationGraph } from "../ai/puzzleGraph.js";
 import { generateSocraticHint } from "../ai/socraticHint.js";
 import { dispatchVerifiedDraftToN8n, verifyN8nSignature } from "../services/n8nDispatcher.js";
+import { createRateLimiter } from "../middleware/rateLimit.js";
+
+const generateLimiter = createRateLimiter({
+  name: "agent-generate",
+  windowMs: env.RATE_LIMIT_WINDOW_MS,
+  max: env.RATE_LIMIT_GENERATE_MAX,
+});
+
+const hintLimiter = createRateLimiter({
+  name: "agent-hint",
+  windowMs: env.RATE_LIMIT_WINDOW_MS,
+  max: env.RATE_LIMIT_HINT_MAX,
+});
 
 const GenerateQuestionSchema = z.object({
   category: CognitiveCategorySchema,
@@ -67,7 +80,7 @@ export const agentRouter = Router();
  * Runs the LangGraph StateGraph (Generator -> Blind Verifier -> Calibrator),
  * persists telemetry in agent_generation_logs, and queues valid puzzles as pending_review.
  */
-agentRouter.post("/generate-question", async (req, res, next) => {
+agentRouter.post("/generate-question", generateLimiter, async (req, res, next) => {
   try {
     const isWebhook = hasValidWebhookSecret(req);
     if (!isWebhook) {
@@ -627,9 +640,12 @@ async function applyAtomicQuestionDecision(params: {
  */
 agentRouter.post("/questions/:id/n8n-decision", async (req, res, next) => {
   try {
-    const rawBody = JSON.stringify(req.body ?? {});
+    const rawBody: Buffer | string =
+      req.rawBody && req.rawBody.length > 0 ? req.rawBody : JSON.stringify(req.body ?? {});
+    const timestampHeader = req.header("x-zekalab-timestamp");
+    const sigHeader = req.header("x-zekalab-signature");
     const isSecretValid = hasValidWebhookSecret(req);
-    const isSigValid = verifyN8nSignature(rawBody, req.header("x-zekalab-signature"));
+    const isSigValid = verifyN8nSignature(rawBody, sigHeader, { timestampHeader });
 
     if (!isSecretValid && !isSigValid) {
       await new Promise<void>((resolve, reject) => {
@@ -824,7 +840,7 @@ agentRouter.post(
  * POST /api/agent/sessions/:id/hint
  * Stateful Socratic Hint Agent (max 2 hints per question per session).
  */
-agentRouter.post("/sessions/:id/hint", authMiddleware, async (req, res, next) => {
+agentRouter.post("/sessions/:id/hint", authMiddleware, hintLimiter, async (req, res, next) => {
   try {
     const idCheck = UuidSchema.safeParse(String(req.params.id));
     if (!idCheck.success) {

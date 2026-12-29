@@ -10,12 +10,27 @@ import { sessionsRouter } from "./routes/sessions.js";
 import { analyticsRouter } from "./routes/analytics.js";
 import { agentRouter } from "./routes/agent.js";
 
+declare global {
+  namespace Express {
+    interface Request {
+      rawBody?: Buffer;
+    }
+  }
+}
+
 export function createApp() {
   const app = express();
 
   app.use(helmet());
   app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
-  app.use(express.json({ limit: "1mb" }));
+  app.use(
+    express.json({
+      limit: "1mb",
+      verify: (req, _res, buf) => {
+        (req as express.Request).rawBody = Buffer.from(buf);
+      },
+    })
+  );
   app.use(requestIdMiddleware);
 
   // Health & Hybrid Stack Telemetry

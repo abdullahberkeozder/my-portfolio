@@ -102,6 +102,13 @@ async function createDbClient(): Promise<DbClient> {
   };
 }
 
+export function listMigrationFiles(): string[] {
+  return fs
+    .readdirSync(SQL_DIR)
+    .filter((f) => /^\d+_.*\.sql$/.test(f))
+    .sort();
+}
+
 export async function initDatabase(): Promise<DbClient> {
   if (dbInstance) return dbInstance;
   dbInstance = await createDbClient();
@@ -113,12 +120,7 @@ export async function initDatabase(): Promise<DbClient> {
     );
   `);
 
-  const migrationFiles = [
-    "001_init.sql",
-    "002_seed.sql",
-    "003_procedural_source.sql",
-    "004_langgraph_n8n_hitl.sql",
-  ];
+  const migrationFiles = listMigrationFiles();
   for (const filename of migrationFiles) {
     const check = await dbInstance.query<{ filename: string }>(
       "SELECT filename FROM schema_migrations WHERE filename = $1",

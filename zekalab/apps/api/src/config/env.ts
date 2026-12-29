@@ -20,6 +20,10 @@ const EnvSchema = z.object({
   N8N_WEBHOOK_SECRET: z.string().default("zekalab-dev-webhook-secret"),
   N8N_HITL_WEBHOOK_URL: z.string().optional().default(""),
   N8N_PUBLISH_WEBHOOK_URL: z.string().optional().default(""),
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
+  RATE_LIMIT_GENERATE_MAX: z.coerce.number().int().positive().default(15),
+  RATE_LIMIT_HINT_MAX: z.coerce.number().int().positive().default(40),
+  RATE_LIMIT_SESSION_MAX: z.coerce.number().int().positive().default(30),
 });
 
 export const env = EnvSchema.parse(process.env);

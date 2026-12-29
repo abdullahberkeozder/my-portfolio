@@ -2,18 +2,53 @@ import crypto from "node:crypto";
 import type { HumanInterruptEnvelope, N8nRoutingStatus } from "@zekalab/shared";
 import { env } from "../config/env.js";
 
-export function signN8nPayload(payloadJson: string, secret = env.N8N_WEBHOOK_SECRET): string {
-  const digest = crypto.createHmac("sha256", secret).update(payloadJson, "utf8").digest("hex");
-  return `sha256=${digest}`;
+export const N8N_SIGNATURE_MAX_SKEW_SEC = 300;
+
+export function signN8nPayload(payload: string | Buffer, secret = env.N8N_WEBHOOK_SECRET): string {
+  const hmac =
+    typeof payload === "string"
+      ? crypto.createHmac("sha256", secret).update(payload, "utf8")
+      : crypto.createHmac("sha256", secret).update(payload);
+  return `sha256=${hmac.digest("hex")}`;
+}
+
+export function signN8nTimestampedPayload(
+  payload: string | Buffer,
+  timestampSec: string,
+  secret = env.N8N_WEBHOOK_SECRET
+): string {
+  const hmac = crypto.createHmac("sha256", secret).update(`${timestampSec}.`, "utf8");
+  if (typeof payload === "string") {
+    hmac.update(payload, "utf8");
+  } else {
+    hmac.update(payload);
+  }
+  return `sha256=${hmac.digest("hex")}`;
 }
 
 export function verifyN8nSignature(
-  payloadJson: string,
+  rawPayload: string | Buffer,
   sigHeader: string | undefined,
-  secret = env.N8N_WEBHOOK_SECRET
+  secretOrOptions?:
+    | string
+    | { secret?: string; timestampHeader?: string; maxSkewSec?: number; nowMs?: number }
 ): boolean {
   if (!sigHeader) return false;
-  const expected = signN8nPayload(payloadJson, secret);
+  const options =
+    typeof secretOrOptions === "string" ? { secret: secretOrOptions } : secretOrOptions ?? {};
+  const secret = options.secret ?? env.N8N_WEBHOOK_SECRET;
+  const { timestampHeader, maxSkewSec = N8N_SIGNATURE_MAX_SKEW_SEC, nowMs = Date.now() } = options;
+
+  let expected: string;
+  if (timestampHeader !== undefined) {
+    if (!/^\d+$/.test(timestampHeader)) return false;
+    const parsedTs = Number.parseInt(timestampHeader, 10);
+    if (Math.abs(Math.floor(nowMs / 1000) - parsedTs) > maxSkewSec) return false;
+    expected = signN8nTimestampedPayload(rawPayload, timestampHeader, secret);
+  } else {
+    expected = signN8nPayload(rawPayload, secret);
+  }
+
   const a = Buffer.from(sigHeader, "utf8");
   const b = Buffer.from(expected, "utf8");
   return a.length === b.length && crypto.timingSafeEqual(a, b);
@@ -89,7 +124,8 @@ export async function dispatchVerifiedDraftToN8n(
   };
 
   const payloadJson = JSON.stringify(payload);
-  const signature = signN8nPayload(payloadJson);
+  const timestampSec = String(Math.floor(Date.now() / 1000));
+  const signature = signN8nTimestampedPayload(payloadJson, timestampSec);
   const targetUrl = (input.webhookUrlOverride ?? env.N8N_HITL_WEBHOOK_URL).trim();
 
   if (!targetUrl) {
@@ -113,6 +149,7 @@ export async function dispatchVerifiedDraftToN8n(
       headers: {
         "Content-Type": "application/json",
         "X-N8N-Secret": env.N8N_WEBHOOK_SECRET,
+        "X-ZekaLab-Timestamp": timestampSec,
         "X-ZekaLab-Signature": signature,
         "X-Idempotency-Key": `${input.workflowRunId}:${input.questionId}`,
       },
